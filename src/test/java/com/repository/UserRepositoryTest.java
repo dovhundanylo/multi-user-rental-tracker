@@ -1,0 +1,121 @@
+package com.repository;
+
+import com.domain.User;
+import com.exceptions.CheckException;
+import com.exceptions.DatabaseOpenException;
+import com.exceptions.ForeignKeyException;
+import com.exceptions.MappingException;
+import com.exceptions.NotFoundException;
+import com.exceptions.NotNullException;
+import com.exceptions.UniqueException;
+import com.infrastructure.Database;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.util.List;
+import java.io.File;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+public class UserRepositoryTest {
+    @TempDir
+    File tempDb;
+
+    UserRepository repo;
+    private String dbUrl;
+
+    @BeforeEach
+    void initDb() throws Exception {
+        File testDb = new File(tempDb, "test.db");
+        dbUrl = "jdbc:sqlite:" + testDb.getAbsolutePath();
+        Database.initSchema(dbUrl);
+        repo = new UserRepository(dbUrl);
+    }
+
+    @Test 
+    void testDefaultConstructor() {
+        UserRepository defRepo = new UserRepository();
+        assertNotNull(defRepo);
+    }
+
+    @Test 
+    void testCreateUser() {
+        String username = "test_user";
+        repo.createUser(username);
+        List<User> users = repo.readUsers();
+        assertEquals(1, users.size());
+        assertEquals(1, users.get(0).getId());
+        assertEquals(username, users.get(0).getUsername());
+        assertNull(users.get(0).getPassword());
+        assertNotNull(users.get(0).getCreated_at());
+    }
+
+    @Test 
+    void testGetUserById() {
+        String username1 = "test_user1";
+        String username2 = "test_user2";
+        repo.createUser(username1);
+        repo.createUser(username2);
+        assertEquals(username1, repo.getUserById(1).getUsername());
+        assertEquals(username2, repo.getUserById(2).getUsername());
+        Integer wrongId = 3;
+        Throwable exception = assertThrows(NotFoundException.class, () -> repo.getUserById(wrongId));
+        assertEquals("User with id " + wrongId + " was not found", exception.getMessage());
+    }
+
+    @Test 
+    void testDuplicateUsername() {
+        String username = "test_user";
+        repo.createUser(username);
+        Throwable exception = assertThrows(UniqueException.class, () -> repo.createUser(username));
+        assertEquals("A write breaks a UNIQUE rule", exception.getMessage());
+    }
+
+    @Test 
+    void testNotNullUsername() {
+        Throwable exception = assertThrows(NotNullException.class, () -> repo.createUser(null));
+        assertEquals("A write breaks a NOT NULL rule", exception.getMessage());
+    }
+
+    @Test 
+    void testBadDatabase() {
+        String badUrl = "jdbc:sqlite:/Z:/fake_directory/app.db";
+        UserRepository badRepo = new UserRepository(badUrl);
+        Throwable exception = assertThrows(DatabaseOpenException.class, () -> badRepo.readUsers());
+        assertEquals("Database can't be opened", exception.getMessage());
+        Throwable exception_getUserById = assertThrows(DatabaseOpenException.class, () -> badRepo.getUserById(1));
+        assertEquals("Database can't be opened", exception_getUserById.getMessage());
+    }
+
+    @Test 
+    void testMappingException() throws Exception {
+        try(var conn = DriverManager.getConnection(dbUrl);
+            var stmt = conn.createStatement()) {
+            stmt.execute("DROP TABLE users;");
+            stmt.execute("CREATE TABLE users (id INTEGER);");
+            stmt.execute("INSERT INTO users (id) VALUES (1);");
+        }
+        Throwable exception = assertThrows(MappingException.class, () -> repo.readUsers());
+        assertEquals("Row can't be mapped to object", exception.getMessage());
+        Throwable exception_getUserById = assertThrows(MappingException.class, () -> repo.getUserById(1));
+        assertEquals("Row can't be mapped to object", exception_getUserById.getMessage());
+    }
+
+    @Test 
+    void testDatabaseExceptions() {
+        RuntimeException exception = repo.handleDatabaseError(new SQLException("cannot open"));
+        assertTrue(exception instanceof DatabaseOpenException);
+        exception = repo.handleDatabaseError(new SQLException("unable to open"));
+        assertTrue(exception instanceof DatabaseOpenException);
+        RuntimeException exceptionForeignKey = repo.handleDatabaseError(new SQLException("foreign key"));
+        assertTrue(exceptionForeignKey instanceof ForeignKeyException);
+        RuntimeException exceptionCheck = repo.handleDatabaseError(new SQLException("check"));
+        assertTrue(exceptionCheck instanceof CheckException);
+        RuntimeException exceptionElse = repo.handleDatabaseError(new SQLException("unexpected"));
+        assertTrue(exceptionElse instanceof RuntimeException);
+        assertEquals("Unexpected error: unexpected", exceptionElse.getMessage());
+    }
+}
