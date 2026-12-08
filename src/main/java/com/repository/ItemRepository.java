@@ -137,6 +137,28 @@ public class ItemRepository {
         }
     }
 
+        public ArrayList<Item> browseListings(Integer owner_id) {
+        ArrayList<Item> items = new ArrayList<Item>();
+        var sql = "SELECT * FROM listed_items WHERE status = 'available' AND owner_id != ?";
+        try(var conn = Database.connect(dbUrl);
+            var pstmt = conn.prepareStatement(sql)) {
+            pstmt.setObject(1, owner_id);
+            try(var rs = pstmt.executeQuery()) {
+                while(rs.next()) {
+                    try {
+                        Item item = new Item(rs.getInt("item_id"), rs.getInt("owner_id"), rs.getString("item_name"), rs.getString("description"), rs.getInt("cost_per_day"), rs.getString("status"), rs.getString("created_at"));
+                        items.add(item);
+                    } catch(Exception e) {
+                        throw new MappingException(e);
+                    }
+                }
+                return items;
+            }
+        } catch(SQLException e) {
+            throw handleDatabaseError(e);
+        }
+    }
+
     public RuntimeException handleDatabaseError(SQLException e) {
         String msg = e.getMessage().toLowerCase();
         if(msg.contains("does not exist") || msg.contains("cannot open") || msg.contains("unable to open")) {
