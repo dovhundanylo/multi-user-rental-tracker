@@ -143,6 +143,16 @@ public class ItemRepositoryTest {
     }
 
     @Test 
+    void testBrowseListings() {
+        userRepo.createUser("user1", "password");
+        userRepo.createUser("user2", "password");
+        itemRepo.createItem(1, "test_name1", "test_description1", 5);
+        itemRepo.createItem(2, "test_name2", "test_description2", 5);
+        itemRepo.createItem(2, "test_name3", "test_description3", 5);
+        assertEquals(2, itemRepo.browseListings(1).size());
+    }
+
+    @Test 
     void testBadDatabase() {
         String badUrl = "jdbc:sqlite:/Z:/fake_directory/app.db";
         ItemRepository badRepo = new ItemRepository(badUrl);
