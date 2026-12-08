@@ -20,7 +20,7 @@ public class UserService {
             return existing.get(0);
         }
         String username = Validation.requireText(usernamePrompt.get(), "Username");
-        users.createUser(username);
+        users.createUser(username, "");
         return users.getUserByUsername(username);
     }
 
@@ -29,7 +29,7 @@ public class UserService {
         try {
             return users.getUserByUsername(name);
         } catch (NotFoundException e) {
-            users.createUser(name);
+            users.createUser(name, "");
             return users.getUserByUsername(name);
         }
     }

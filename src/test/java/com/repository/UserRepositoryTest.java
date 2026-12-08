@@ -44,7 +44,8 @@ public class UserRepositoryTest {
     @Test 
     void testCreateUser() {
         String username = "test_user";
-        repo.createUser(username);
+        String password = "password";
+        repo.createUser(username, password);
         List<User> users = repo.readUsers();
         assertEquals(1, users.size());
         assertEquals(1, users.get(0).getId());
@@ -57,8 +58,9 @@ public class UserRepositoryTest {
     void testGetUserById() {
         String username1 = "test_user1";
         String username2 = "test_user2";
-        repo.createUser(username1);
-        repo.createUser(username2);
+        String password = "password";
+        repo.createUser(username1, password);
+        repo.createUser(username2, password);
         assertEquals(username1, repo.getUserById(1).getUsername());
         assertEquals(username2, repo.getUserById(2).getUsername());
         Integer wrongId = 3;
@@ -69,14 +71,15 @@ public class UserRepositoryTest {
     @Test 
     void testDuplicateUsername() {
         String username = "test_user";
-        repo.createUser(username);
-        Throwable exception = assertThrows(UniqueException.class, () -> repo.createUser(username));
+        String password = "password";
+        repo.createUser(username, password);
+        Throwable exception = assertThrows(UniqueException.class, () -> repo.createUser(username, password));
         assertEquals("A write breaks a UNIQUE rule", exception.getMessage());
     }
 
     @Test 
     void testNotNullUsername() {
-        Throwable exception = assertThrows(NotNullException.class, () -> repo.createUser(null));
+        Throwable exception = assertThrows(NotNullException.class, () -> repo.createUser(null, null));
         assertEquals("A write breaks a NOT NULL rule", exception.getMessage());
     }
 

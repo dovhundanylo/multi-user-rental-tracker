@@ -18,11 +18,12 @@ public class UserRepository {
         this.dbUrl = dbUrl;
     }
 
-    public void createUser(String username) {
-        var sql = "INSERT INTO users(username) VALUES(?)";
+    public void createUser(String username, String password) {
+        var sql = "INSERT INTO users(username, password) VALUES(?,?)";
         try(var conn = Database.connect(dbUrl);
             var pstmt = conn.prepareStatement(sql)) {
             pstmt.setString(1, username);
+            pstmt.setString(2, password);
             pstmt.executeUpdate();
         } catch(SQLException e) {
             throw handleDatabaseError(e);

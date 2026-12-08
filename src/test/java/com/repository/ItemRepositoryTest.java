@@ -49,7 +49,7 @@ public class ItemRepositoryTest {
 
     @Test 
     void testCreateItem() {
-        userRepo.createUser("test_user");
+        userRepo.createUser("test_user", "password");
         itemRepo.createItem(1, "test_name", "test_description", 5);
         List<Item> items = itemRepo.readItems();
         assertEquals(1, items.size());
@@ -65,8 +65,8 @@ public class ItemRepositoryTest {
 
     @Test 
     void testGetItemByItemId() {
-        userRepo.createUser("test_user1");
-        userRepo.createUser("test_user2");
+        userRepo.createUser("test_user1", "password");
+        userRepo.createUser("test_user2", "password");
         itemRepo.createItem(1, "test_name1", "test_description1", 5);
         itemRepo.createItem(2, "test_name2", "test_description2", 5);
         assertEquals("test_name1", itemRepo.getItemByItemId(1).getItem_name());
@@ -78,7 +78,7 @@ public class ItemRepositoryTest {
 
     @Test 
     void testUpdateItem() {
-        userRepo.createUser("test_user");
+        userRepo.createUser("test_user", "password");
         itemRepo.createItem(1, "test_item", "test_description", 5);
         assertEquals("available", itemRepo.readItems().get(0).getStatus());
         itemRepo.updateItem(1, "unlisted");
@@ -94,7 +94,7 @@ public class ItemRepositoryTest {
 
     @Test 
     void testGetItemByOwnerId() {
-        userRepo.createUser("test_user1");
+        userRepo.createUser("test_user1", "password");
         itemRepo.createItem(1, "test_name1", "test_description1", 5);
         itemRepo.createItem(1, "test_name2", "test_description2", 5);
         assertEquals(2, itemRepo.getItemByOwnerId(1).size());
@@ -104,7 +104,7 @@ public class ItemRepositoryTest {
 
     @Test 
     void testGetItemByStatus() {
-        userRepo.createUser("test_user1");
+        userRepo.createUser("test_user1", "password");
         itemRepo.createItem(1, "test_name1", "test_description1", 5);
         itemRepo.createItem(1, "test_name2", "test_description2", 5);
         itemRepo.createItem(1, "test_name3", "test_description3", 5);
@@ -122,7 +122,7 @@ public class ItemRepositoryTest {
 
     @Test 
     void testCheckField() {
-        userRepo.createUser("test_user");
+        userRepo.createUser("test_user", "password");
         itemRepo.createItem(1, "test_item", "test_description", 5);
         Throwable exception = assertThrows(CheckException.class, () -> itemRepo.updateItem(1, "test"));
         assertEquals("A write breaks a CHECK rule", exception.getMessage());
@@ -130,7 +130,7 @@ public class ItemRepositoryTest {
 
     @Test 
     void testRequiredField() {
-        userRepo.createUser("test_user");
+        userRepo.createUser("test_user", "password");
         Throwable exception = assertThrows(NotNullException.class, () -> itemRepo.createItem(1, null, "test_description", null));
         assertEquals("A write breaks a NOT NULL rule", exception.getMessage());
     }

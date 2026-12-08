@@ -15,8 +15,8 @@ public class UserRepositoryUsernameTest extends DbTestBase {
 
     @Test
     void findsTheRightUserByUsername() {
-        userRepo.createUser("liisa");
-        userRepo.createUser("meelis");
+        userRepo.createUser("liisa", "password");
+        userRepo.createUser("meelis", "password");
         User user = userRepo.getUserByUsername("meelis");
         assertEquals(2, user.getId());
         assertEquals("meelis", user.getUsername());
@@ -24,7 +24,7 @@ public class UserRepositoryUsernameTest extends DbTestBase {
 
     @Test
     void unknownUsernameIsNotFound() {
-        userRepo.createUser("liisa");
+        userRepo.createUser("liisa", "password");
         var e = assertThrows(NotFoundException.class, () -> userRepo.getUserByUsername("nobody"));
         assertEquals("User with username nobody was not found", e.getMessage());
     }

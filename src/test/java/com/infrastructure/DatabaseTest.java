@@ -32,7 +32,7 @@ public class DatabaseTest extends DbTestBase {
 
     @Test
     void initSchemaKeepsExistingData() {
-        userRepo.createUser("liisa");
+        userRepo.createUser("liisa", "password");
         Database.initSchema(dbUrl);
         assertEquals(1, count("SELECT COUNT(*) FROM users"));
     }

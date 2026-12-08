@@ -53,7 +53,7 @@ public class RentalRepositoryTest {
 
     @Test 
     void testCreateRental() {
-        userRepo.createUser("test_user");
+        userRepo.createUser("test_user", "password");
         itemRepo.createItem(1, "test_name", "test_description", 5);
         rentalRepo.createRental(1, 1);
         ArrayList<Rental> rentals = rentalRepo.readRentals();
@@ -70,7 +70,7 @@ public class RentalRepositoryTest {
 
     @Test 
     void testGetRentalByRentalId() {
-        userRepo.createUser("test_user");
+        userRepo.createUser("test_user", "password");
         itemRepo.createItem(1, "test_name1", "test_description1", 5);
         itemRepo.createItem(1, "test_name2", "test_description2", 5);
         rentalRepo.createRental(1, 1);
@@ -86,7 +86,7 @@ public class RentalRepositoryTest {
 
     @Test 
     void testGetRentalByItemId() {
-        userRepo.createUser("test_user");
+        userRepo.createUser("test_user", "password");
         itemRepo.createItem(1, "test_name1", "test_description1", 5);
         itemRepo.createItem(1, "test_name2", "test_description2", 5);
         rentalRepo.createRental(1, 1);
@@ -101,8 +101,8 @@ public class RentalRepositoryTest {
 
     @Test
     void testGetRentalByRenterId() {
-        userRepo.createUser("test_user1");
-        userRepo.createUser("test_user2");
+        userRepo.createUser("test_user1", "password");
+        userRepo.createUser("test_user2", "password");
         itemRepo.createItem(1, "test_name1", "test_description1", 5);
         itemRepo.createItem(1, "test_name2", "test_description2", 5);
         rentalRepo.createRental(1, 1);
@@ -117,7 +117,7 @@ public class RentalRepositoryTest {
 
     @Test 
     void testUpdateRental() {
-        userRepo.createUser("test_user");
+        userRepo.createUser("test_user", "password");
         itemRepo.createItem(1, "test_name", "test_description", 5);
         rentalRepo.createRental(1, 1);
         assertEquals("active", rentalRepo.readRentals().get(0).getStatus());
@@ -135,7 +135,7 @@ public class RentalRepositoryTest {
 
     @Test 
     void testGetRentalByStatus() {
-        userRepo.createUser("test_user");
+        userRepo.createUser("test_user", "password");
         itemRepo.createItem(1, "test_name", "test_description", 5);
         rentalRepo.createRental(1, 1);
         assertEquals(1, rentalRepo.getRentalByStatus("active").size());
@@ -146,7 +146,7 @@ public class RentalRepositoryTest {
 
     @Test 
     void testCheckField() {
-        userRepo.createUser("test_user");
+        userRepo.createUser("test_user", "password");
         itemRepo.createItem(1, "test_name", "test_description", 5);
         rentalRepo.createRental(1, 1);
         Throwable exception = assertThrows(CheckException.class, () -> rentalRepo.updateRental(1, "available"));
@@ -155,7 +155,7 @@ public class RentalRepositoryTest {
 
     @Test 
     void testForeignKeyField() {
-        userRepo.createUser("test_user");
+        userRepo.createUser("test_user", "password");
         Throwable exception = assertThrows(ForeignKeyException.class, () -> rentalRepo.createRental(1, 1));
         assertEquals("A write breaks a FOREIGN KEY rule", exception.getMessage());
     }

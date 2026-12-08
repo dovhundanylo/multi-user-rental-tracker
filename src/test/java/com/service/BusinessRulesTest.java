@@ -58,7 +58,7 @@ public class BusinessRulesTest extends DbTestBase {
     @Test
     void rentingToAnExistingUsernameReusesThatRecord() {
         int owner = createOwner();
-        userRepo.createUser("meelis");
+        userRepo.createUser("meelis", "password");
         itemRepo.createItem(owner, "Ladder", "6-step", 5);
         itemRepo.createItem(owner, "Drill", "cordless", 8);
         int usersBefore = count("SELECT COUNT(*) FROM users");
@@ -165,7 +165,7 @@ public class BusinessRulesTest extends DbTestBase {
     @Test
     void activeRentalsAreOnlyThisOwnersOpenRentalsSortedByDueDate() {
         int owner = createOwner();
-        userRepo.createUser("other-owner");
+        userRepo.createUser("other-owner", "password");
         int other = userRepo.getUserByUsername("other-owner").getId();
         itemRepo.createItem(owner, "Ladder", "6-step", 5);   // item 1, due in 5 days
         itemRepo.createItem(owner, "Drill", "cordless", 8);  // item 2, due in 1 day

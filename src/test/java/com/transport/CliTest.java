@@ -204,7 +204,7 @@ public class CliTest extends DbTestBase {
     void anItemStillOutCannotBeRelistedAndTheUserStaysInTheList() {
         int owner = createOwner();
         itemRepo.createItem(owner, "Ladder", "6-step", 5);
-        userRepo.createUser("meelis");
+        userRepo.createUser("meelis", "password");
         rentalRepo.createRental(1, 2, "2026-06-16 14:30:00", "2026-06-19 14:30:00");
         itemRepo.updateItem(1, "unlisted");
 
@@ -271,7 +271,7 @@ public class CliTest extends DbTestBase {
     void confirmingAReturnClosesTheRentalAndFreesTheItem() {
         int owner = createOwner();
         itemRepo.createItem(owner, "Ladder", "6-step", 5);
-        userRepo.createUser("meelis");
+        userRepo.createUser("meelis", "password");
         rentalRepo.createRental(1, 2, "2026-06-16 14:30:00", "2026-06-19 14:30:00");
         itemRepo.updateItem(1, "rented");
 
@@ -294,7 +294,7 @@ public class CliTest extends DbTestBase {
         int owner = createOwner();
         itemRepo.createItem(owner, "Ladder", "6-step", 5);
         itemRepo.createItem(owner, "Drill", "cordless", 8);
-        userRepo.createUser("meelis");
+        userRepo.createUser("meelis", "password");
         rentalRepo.createRental(1, 2, "2026-06-16 14:30:00", "2026-06-25 14:30:00");
         rentalRepo.createRental(2, 2, "2026-06-16 14:30:00", "2026-06-18 14:30:00");
         itemRepo.updateItem(1, "rented");
@@ -309,7 +309,7 @@ public class CliTest extends DbTestBase {
     void goingBackFromTheReturnDetailChangesNothing() {
         int owner = createOwner();
         itemRepo.createItem(owner, "Ladder", "6-step", 5);
-        userRepo.createUser("meelis");
+        userRepo.createUser("meelis", "password");
         rentalRepo.createRental(1, 2, "2026-06-16 14:30:00", "2026-06-19 14:30:00");
         itemRepo.updateItem(1, "rented");
 

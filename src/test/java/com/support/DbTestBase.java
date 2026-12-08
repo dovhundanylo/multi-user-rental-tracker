@@ -65,7 +65,7 @@ public abstract class DbTestBase {
     }
 
     protected int createOwner() {
-        userRepo.createUser("liisa");
+        userRepo.createUser("liisa", "password");
         return userRepo.getUserByUsername("liisa").getId();
     }
 }
