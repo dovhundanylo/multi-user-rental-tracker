@@ -164,6 +164,8 @@ public class ItemRepositoryTest {
         assertEquals("Database can't be opened", exception_getItemByOwnerId.getMessage());
         Throwable exception_getItemByStatus = assertThrows(DatabaseOpenException.class, () -> badRepo.getItemByStatus("available"));
         assertEquals("Database can't be opened", exception_getItemByStatus.getMessage());
+        Throwable exception_browseListings = assertThrows(DatabaseOpenException.class, () -> badRepo.browseListings(1));
+        assertEquals("Database can't be opened", exception_browseListings.getMessage());
     }
 
     @Test 
@@ -182,6 +184,8 @@ public class ItemRepositoryTest {
         assertEquals("Row can't be mapped to object", exception_getItemByOwnerId.getMessage());
         Throwable exception_getItemByStatus = assertThrows(MappingException.class, () -> itemRepo.getItemByStatus("available"));
         assertEquals("Row can't be mapped to object", exception_getItemByStatus.getMessage());
+        Throwable exception_browseListings = assertThrows(MappingException.class, () -> itemRepo.browseListings(2));
+        assertEquals("Row can't be mapped to object", exception_browseListings.getMessage());
     }
 
     @Test 

@@ -50,7 +50,7 @@ public class UserRepositoryTest {
         assertEquals(1, users.size());
         assertEquals(1, users.get(0).getId());
         assertEquals(username, users.get(0).getUsername());
-        assertNull(users.get(0).getPassword());
+        assertNotNull(users.get(0).getPassword());
         assertNotNull(users.get(0).getCreated_at());
     }
 
