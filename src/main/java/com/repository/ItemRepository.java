@@ -9,19 +9,30 @@ import com.exceptions.NotFoundException;
 import com.exceptions.NotNullException;
 import com.exceptions.UniqueException;
 import com.infrastructure.Database;
+import com.infrastructure.Logger;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.sql.SQLException;
 
 public class ItemRepository {
     private String dbUrl;
+    private Logger logger;
     
     public ItemRepository() {
         this.dbUrl = Database.DEFAULT_URL;
+        this.logger = new Logger();
     }
 
     public ItemRepository(String dbUrl) {
         this.dbUrl = dbUrl;
+        this.logger = new Logger();
+    }
+
+    public ItemRepository(String dbUrl, Logger logger) {
+        this.dbUrl = dbUrl;
+        this.logger = logger;
     }
 
     public void createItem(Integer owner_id, String item_name, String description, Integer cost_per_day) {
@@ -34,7 +45,7 @@ public class ItemRepository {
             pstmt.setObject(4, cost_per_day);
             pstmt.executeUpdate();
         } catch(SQLException e) {
-            throw handleDatabaseError(e);
+            throw handleDatabaseError(e, "item.create");
         }
     }
 
@@ -49,12 +60,16 @@ public class ItemRepository {
                     Item tempItem = new Item(rs.getInt("item_id"), rs.getInt("owner_id"), rs.getString("item_name"), rs.getString("description"), rs.getInt("cost_per_day"), rs.getString("status"), rs.getString("created_at"));
                     items.add(tempItem);
                 } catch (Exception e) {
+                    Map<String, Object> f = new LinkedHashMap<>();
+                    f.put("op", "item.read");
+                    f.put("error", e.getClass().getSimpleName());
+                    logger.error("db.query", f);
                     throw new MappingException(e);
                 }
             }
             return items;
         } catch(SQLException e) {
-            throw handleDatabaseError(e);
+            throw handleDatabaseError(e, "item.read");
         }
     }
     
@@ -65,10 +80,14 @@ public class ItemRepository {
             pstmt.setString(1, status);
             pstmt.setObject(2, item_id);
             if(pstmt.executeUpdate() == 0) {
+                Map<String, Object> f = new LinkedHashMap<>();
+                f.put("op", "item.update");
+                f.put("error", "not_found");
+                logger.warn("db.query", f);
                 throw new NotFoundException("Item with id " + item_id + " can't be found");
             };
         } catch(SQLException e) {
-            throw handleDatabaseError(e);
+            throw handleDatabaseError(e, "item.update");
         }
     }
 
@@ -83,13 +102,21 @@ public class ItemRepository {
                         Item item = new Item(rs.getInt("item_id"), rs.getInt("owner_id"), rs.getString("item_name"), rs.getString("description"), rs.getInt("cost_per_day"), rs.getString("status"), rs.getString("created_at"));
                         return item;
                     } catch(Exception e) {
+                        Map<String, Object> f = new LinkedHashMap<>();
+                        f.put("op", "item.getById");
+                        f.put("error", e.getClass().getSimpleName());
+                        logger.error("db.query", f);
                         throw new MappingException(e);
                     }
                 }
+                Map<String, Object> f = new LinkedHashMap<>();
+                f.put("op", "item.getById");
+                f.put("error", "not_found");
+                logger.warn("db.query", f);
                 throw new NotFoundException("Item with id " + item_id + " can't be found"); 
             }
         } catch(SQLException e) {
-            throw handleDatabaseError(e);
+            throw handleDatabaseError(e, "item.getById");
         }
     }
 
@@ -105,13 +132,17 @@ public class ItemRepository {
                         Item item = new Item(rs.getInt("item_id"), rs.getInt("owner_id"), rs.getString("item_name"), rs.getString("description"), rs.getInt("cost_per_day"), rs.getString("status"), rs.getString("created_at"));
                         items.add(item);
                     } catch(Exception e) {
+                        Map<String, Object> f = new LinkedHashMap<>();
+                        f.put("op", "item.getByOwnerId");
+                        f.put("error", e.getClass().getSimpleName());
+                        logger.error("db.query", f);
                         throw new MappingException(e);
                     }
                 }
                 return items;
             }
         } catch(SQLException e) {
-            throw handleDatabaseError(e);
+            throw handleDatabaseError(e, "item.getByOwnerId");
         }
     }
 
@@ -127,13 +158,17 @@ public class ItemRepository {
                         Item item = new Item(rs.getInt("item_id"), rs.getInt("owner_id"), rs.getString("item_name"), rs.getString("description"), rs.getInt("cost_per_day"), rs.getString("status"), rs.getString("created_at"));
                         items.add(item);
                     } catch(Exception e) {
+                        Map<String, Object> f = new LinkedHashMap<>();
+                        f.put("op", "item.getByStatus");
+                        f.put("error", e.getClass().getSimpleName());
+                        logger.error("db.query", f);
                         throw new MappingException(e);
                     }
                 }
                 return items;
             }
         } catch(SQLException e) {
-            throw handleDatabaseError(e);
+            throw handleDatabaseError(e, "item.getByStatus");
         }
     }
 
@@ -149,30 +184,40 @@ public class ItemRepository {
                         Item item = new Item(rs.getInt("item_id"), rs.getInt("owner_id"), rs.getString("item_name"), rs.getString("description"), rs.getInt("cost_per_day"), rs.getString("status"), rs.getString("created_at"));
                         items.add(item);
                     } catch(Exception e) {
+                        Map<String, Object> f = new LinkedHashMap<>();
+                        f.put("op", "item.browse");
+                        f.put("error", e.getClass().getSimpleName());
+                        logger.error("db.query", f);
                         throw new MappingException(e);
                     }
                 }
                 return items;
             }
         } catch(SQLException e) {
-            throw handleDatabaseError(e);
+            throw handleDatabaseError(e, "item.browse");
         }
     }
 
-    public RuntimeException handleDatabaseError(SQLException e) {
+    public RuntimeException handleDatabaseError(SQLException e, String op) {
         String msg = e.getMessage().toLowerCase();
+        RuntimeException ex;
         if(msg.contains("does not exist") || msg.contains("cannot open") || msg.contains("unable to open")) {
-            return new DatabaseOpenException(e);
+            ex = new DatabaseOpenException(e);
         } else if(msg.contains("unique")) {
-            return new UniqueException(e);
+            ex = new UniqueException(e);
         } else if(msg.contains("null")) {
-            return new NotNullException(e);
+            ex = new NotNullException(e);
         } else if(msg.contains("foreign key")) {
-            return new ForeignKeyException(e);
+            ex = new ForeignKeyException(e);
         } else if(msg.contains("check")) {
-            return new CheckException(e);
+            ex = new CheckException(e);
         } else {
-            return new RuntimeException("Unexpected error: " + e.getMessage(), e);
+            ex = new RuntimeException("Unexpected error: " + e.getMessage(), e);
         }
+        Map<String, Object> f = new LinkedHashMap<>();
+        f.put("op", op);
+        f.put("error", ex.getClass().getSimpleName());
+        logger.error("db.query", f);
+        return ex;
     }
 }
