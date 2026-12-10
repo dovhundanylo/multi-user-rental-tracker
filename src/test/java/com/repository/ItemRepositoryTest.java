@@ -6,6 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.List;
@@ -23,10 +26,13 @@ import com.exceptions.NotFoundException;
 import com.exceptions.NotNullException;
 import com.exceptions.UniqueException;
 import com.infrastructure.Database;
+import com.infrastructure.Logger;
 
 public class ItemRepositoryTest {
     @TempDir
     File tempDb;
+    @TempDir
+    File tempLg;
 
     ItemRepository itemRepo;
     UserRepository userRepo;
@@ -45,6 +51,26 @@ public class ItemRepositoryTest {
     void testDefaultConstructor() {
         ItemRepository defRepo = new ItemRepository();
         assertNotNull(defRepo);
+    }
+
+    @Test
+    void testSecondConstructor() {
+        ItemRepository defRepo = new ItemRepository("test.db", new Logger());
+        assertNotNull(defRepo);
+    }
+
+    @Test
+    void testLogException() throws IOException {
+        File testLg = new File(tempLg, "test.log");
+        String lgUrl = testLg.getAbsolutePath();
+        Logger loggerTest = new Logger(lgUrl);
+        itemRepo = new ItemRepository(dbUrl, loggerTest);
+        assertThrows(NotFoundException.class, () -> itemRepo.getItemByItemId(0));
+        List<String> lines = Files.readAllLines(Path.of(lgUrl));
+        assertTrue(lines.get(lines.size() - 1).contains("WARN"));
+        assertTrue(lines.get(lines.size() - 1).contains("db.query"));
+        assertTrue(lines.get(lines.size() - 1).contains("op=item.getById"));
+        assertTrue(lines.get(lines.size() - 1).contains("error=not_found"));
     }
 
     @Test 
