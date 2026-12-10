@@ -204,13 +204,13 @@ public class RentalRepositoryTest {
 
     @Test 
     void testDatabaseExceptions() {
-        RuntimeException exception = rentalRepo.handleDatabaseError(new SQLException("cannot open"));
+        RuntimeException exception = rentalRepo.handleDatabaseError(new SQLException("cannot open"), null);
         assertTrue(exception instanceof DatabaseOpenException);
-        exception = rentalRepo.handleDatabaseError(new SQLException("unable to open"));
+        exception = rentalRepo.handleDatabaseError(new SQLException("unable to open"), null);
         assertTrue(exception instanceof DatabaseOpenException);
-        RuntimeException exceptionUnique = rentalRepo.handleDatabaseError(new SQLException("unique"));
+        RuntimeException exceptionUnique = rentalRepo.handleDatabaseError(new SQLException("unique"), null);
         assertTrue(exceptionUnique instanceof UniqueException);
-        RuntimeException exceptionElse = rentalRepo.handleDatabaseError(new SQLException("unexpected"));
+        RuntimeException exceptionElse = rentalRepo.handleDatabaseError(new SQLException("unexpected"), null);
         assertTrue(exceptionElse instanceof RuntimeException);
         assertEquals("Unexpected error: unexpected", exceptionElse.getMessage());
     }

@@ -109,15 +109,15 @@ public class UserRepositoryTest {
 
     @Test 
     void testDatabaseExceptions() {
-        RuntimeException exception = repo.handleDatabaseError(new SQLException("cannot open"));
+        RuntimeException exception = repo.handleDatabaseError(new SQLException("cannot open"), null);
         assertTrue(exception instanceof DatabaseOpenException);
-        exception = repo.handleDatabaseError(new SQLException("unable to open"));
+        exception = repo.handleDatabaseError(new SQLException("unable to open"), null);
         assertTrue(exception instanceof DatabaseOpenException);
-        RuntimeException exceptionForeignKey = repo.handleDatabaseError(new SQLException("foreign key"));
+        RuntimeException exceptionForeignKey = repo.handleDatabaseError(new SQLException("foreign key"), null);
         assertTrue(exceptionForeignKey instanceof ForeignKeyException);
-        RuntimeException exceptionCheck = repo.handleDatabaseError(new SQLException("check"));
+        RuntimeException exceptionCheck = repo.handleDatabaseError(new SQLException("check"), null);
         assertTrue(exceptionCheck instanceof CheckException);
-        RuntimeException exceptionElse = repo.handleDatabaseError(new SQLException("unexpected"));
+        RuntimeException exceptionElse = repo.handleDatabaseError(new SQLException("unexpected"), null);
         assertTrue(exceptionElse instanceof RuntimeException);
         assertEquals("Unexpected error: unexpected", exceptionElse.getMessage());
     }

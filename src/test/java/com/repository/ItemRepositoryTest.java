@@ -190,13 +190,13 @@ public class ItemRepositoryTest {
 
     @Test 
     void testDatabaseExceptions() {
-        RuntimeException exception = itemRepo.handleDatabaseError(new SQLException("cannot open"));
+        RuntimeException exception = itemRepo.handleDatabaseError(new SQLException("cannot open"), null);
         assertTrue(exception instanceof DatabaseOpenException);
-        exception = itemRepo.handleDatabaseError(new SQLException("unable to open"));
+        exception = itemRepo.handleDatabaseError(new SQLException("unable to open"), null);
         assertTrue(exception instanceof DatabaseOpenException);
-        RuntimeException exceptionUnique = itemRepo.handleDatabaseError(new SQLException("unique"));
+        RuntimeException exceptionUnique = itemRepo.handleDatabaseError(new SQLException("unique"), null);
         assertTrue(exceptionUnique instanceof UniqueException);
-        RuntimeException exceptionElse = itemRepo.handleDatabaseError(new SQLException("unexpected"));
+        RuntimeException exceptionElse = itemRepo.handleDatabaseError(new SQLException("unexpected"), null);
         assertTrue(exceptionElse instanceof RuntimeException);
         assertEquals("Unexpected error: unexpected", exceptionElse.getMessage());
     }
