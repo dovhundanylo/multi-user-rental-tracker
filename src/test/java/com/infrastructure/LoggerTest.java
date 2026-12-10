@@ -39,7 +39,7 @@ public class LoggerTest {
     }
 
     @Test 
-    void testLogEntry() {
+    void testLogEntry() throws IOException {
         Instant timestamp = Instant.now().truncatedTo(ChronoUnit.SECONDS);
         String del = " | ";
         Map<String, Object> fields1 = new LinkedHashMap<>();
@@ -56,25 +56,19 @@ public class LoggerTest {
         Map<String, Object> fields4 = new LinkedHashMap<>();
         fields4.put(null, 95);
         loggerTest.info("info.event", fields4);
-        try {
-            List<String> lines = Files.readAllLines(Path.of(lgUrl));
-            assertEquals(timestamp + del + "INFO " + del + "info.event" + del + "op=value error=404", lines.get(0));
-            assertEquals(timestamp + del + "WARN " + del + "warn.event" + del + "error=idk", lines.get(1));
-            assertEquals(timestamp + del + "ERROR" + del + "error.event" + del + "", lines.get(2));
-            assertEquals(timestamp + del + "INFO " + del + "info.event" + del, lines.get(3));
-            assertEquals(timestamp + del + "INFO " + del + "info.event" + del, lines.get(4));
-        } catch(IOException e) {
-        }
+        List<String> lines = Files.readAllLines(Path.of(lgUrl));
+        assertEquals(timestamp + del + "INFO " + del + "info.event" + del + "op=value error=404", lines.get(0));
+        assertEquals(timestamp + del + "WARN " + del + "warn.event" + del + "error=idk", lines.get(1));
+        assertEquals(timestamp + del + "ERROR" + del + "error.event" + del + "", lines.get(2));
+        assertEquals(timestamp + del + "INFO " + del + "info.event" + del, lines.get(3));
+        assertEquals(timestamp + del + "INFO " + del + "info.event" + del, lines.get(4));
     }
 
     @Test 
-    void testParentDirectory() {
+    void testParentDirectory() throws IOException {
         Logger logger = new Logger("temp.log");
         logger.info("info.test", null);
-        try {
-            Files.deleteIfExists(Path.of("temp.log"));
-        } catch(IOException e) {
-        }
+        Files.deleteIfExists(Path.of("temp.log"));
     }
 
     @Test 
