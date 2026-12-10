@@ -1,15 +1,13 @@
 package com.infrastructure;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -40,7 +38,6 @@ public class LoggerTest {
 
     @Test 
     void testLogEntry() throws IOException {
-        Instant timestamp = Instant.now().truncatedTo(ChronoUnit.SECONDS);
         String del = " | ";
         Map<String, Object> fields1 = new LinkedHashMap<>();
         fields1.put("op", "value");
@@ -57,11 +54,13 @@ public class LoggerTest {
         fields4.put(null, 95);
         loggerTest.info("info.event", fields4);
         List<String> lines = Files.readAllLines(Path.of(lgUrl));
-        assertEquals(timestamp + del + "INFO " + del + "info.event" + del + "op=value error=404", lines.get(0));
-        assertEquals(timestamp + del + "WARN " + del + "warn.event" + del + "error=idk", lines.get(1));
-        assertEquals(timestamp + del + "ERROR" + del + "error.event" + del + "", lines.get(2));
-        assertEquals(timestamp + del + "INFO " + del + "info.event" + del, lines.get(3));
-        assertEquals(timestamp + del + "INFO " + del + "info.event" + del, lines.get(4));
+        String line[] = lines.get(0).split(" \\| ");
+        assertTrue(line[0].matches("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z"));
+        assertTrue(lines.get(0).endsWith("INFO " + del + "info.event" + del + "op=value error=404"));
+        assertTrue(lines.get(1).endsWith("WARN " + del + "warn.event" + del + "error=idk"));
+        assertTrue(lines.get(2).endsWith("ERROR" + del + "error.event" + del + ""));
+        assertTrue(lines.get(3).endsWith("INFO " + del + "info.event" + del));
+        assertTrue(lines.get(4).endsWith("INFO " + del + "info.event" + del));
     }
 
     @Test 
