@@ -2,6 +2,8 @@ package com.repository;
 
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 import com.domain.Rental;
 import com.exceptions.CheckException;
@@ -11,18 +13,26 @@ import com.exceptions.MappingException;
 import com.exceptions.NotFoundException;
 import com.exceptions.NotNullException;
 import com.exceptions.UniqueException;
-import com.infrastructure.Database;
+import com.infrastructure.*;
 
 public class RentalRepository {
     private String dbUrl;
+    private Logger logger;
     
     public RentalRepository() {
         this.dbUrl = Database.DEFAULT_URL;
+        this.logger = new Logger();
     }
 
     public RentalRepository(String dbUrl) {
         this.dbUrl = dbUrl;
+        this.logger = new Logger();
     } 
+
+    public RentalRepository(String dbUrl, Logger logger) {
+        this.dbUrl = dbUrl;
+        this.logger = logger;
+    }
 
     public void createRental(Integer item_id, Integer renter_id) {
         var sql = "INSERT INTO rentals (item_id, renter_id) VALUES(?,?)";
@@ -32,7 +42,7 @@ public class RentalRepository {
             pstmt.setObject(2, renter_id);
             pstmt.executeUpdate();
         } catch(SQLException e) {
-            throw handleDatabaseError(e);
+            throw handleDatabaseError(e, "rental.create");
         }
     }
 
@@ -46,7 +56,7 @@ public class RentalRepository {
         pstmt.setString(4, end_time);
         pstmt.executeUpdate();
     } catch(SQLException e) {
-        throw handleDatabaseError(e);
+        throw handleDatabaseError(e, "rental.create");
         }
     }
 
@@ -61,12 +71,16 @@ public class RentalRepository {
                     Rental tempRental = new Rental(rs.getInt("rental_id"), rs.getInt("item_id"), rs.getInt("renter_id"), rs.getString("start_time"), rs.getString("end_time"), rs.getString("returned_at"), rs.getString("status"));
                     rentals.add(tempRental);
                 } catch(Exception e) {
+                    Map<String, Object> f = new LinkedHashMap<>();
+                    f.put("op", "rental.read");
+                    f.put("error", e.getClass().getSimpleName());
+                    logger.error("db.query", f);
                     throw new MappingException(e);
                 }
             }
             return rentals;
         } catch(SQLException e) {
-            throw handleDatabaseError(e);
+            throw handleDatabaseError(e, "rental.read");
         }
     }
     
@@ -77,10 +91,14 @@ public class RentalRepository {
             pstmt.setString(1, status);
             pstmt.setObject(2, rental_id);
             if(pstmt.executeUpdate() == 0) {
+                Map<String, Object> f = new LinkedHashMap<>();
+                f.put("op", "rental.update");
+                f.put("error", "not_found");
+                logger.warn("db.query", f);
                 throw new NotFoundException("Rental with id " + rental_id + " can't be found");
             };
         } catch(SQLException e) {
-            throw handleDatabaseError(e);
+            throw handleDatabaseError(e, "rental.update");
         }
     }
 
@@ -95,13 +113,21 @@ public class RentalRepository {
                         Rental rental = new Rental(rs.getInt("rental_id"), rs.getInt("item_id"), rs.getInt("renter_id"), rs.getString("start_time"), rs.getString("end_time"), rs.getString("returned_at"), rs.getString("status"));
                         return rental;
                     } catch(Exception e) {
+                        Map<String, Object> f = new LinkedHashMap<>();
+                        f.put("op", "rental.getById");
+                        f.put("error", e.getClass().getSimpleName());
+                        logger.error("db.query", f);
                         throw new MappingException(e);
                     }
                 }
+                Map<String, Object> f = new LinkedHashMap<>();
+                f.put("op", "rental.getById");
+                f.put("error", "not_found");
+                logger.warn("db.query", f);
                 throw new NotFoundException("Rental with id " + rental_id + " can't be found"); 
             }
         } catch(SQLException e) {
-            throw handleDatabaseError(e);
+            throw handleDatabaseError(e, "rental.getById");
         }
     }
 
@@ -117,13 +143,17 @@ public class RentalRepository {
                         Rental rental = new Rental(rs.getInt("rental_id"), rs.getInt("item_id"), rs.getInt("renter_id"), rs.getString("start_time"), rs.getString("end_time"), rs.getString("returned_at"), rs.getString("status"));
                         rentals.add(rental);
                     } catch(Exception e) {
+                        Map<String, Object> f = new LinkedHashMap<>();
+                        f.put("op", "rental.getByItemId");
+                        f.put("error", e.getClass().getSimpleName());
+                        logger.error("db.query", f);
                         throw new MappingException(e);
                     }
                 }
                 return rentals;
             }
         } catch(SQLException e) {
-            throw handleDatabaseError(e);
+            throw handleDatabaseError(e, "rental.getByItemId");
         }
     }
 
@@ -139,13 +169,17 @@ public class RentalRepository {
                         Rental rental = new Rental(rs.getInt("rental_id"), rs.getInt("item_id"), rs.getInt("renter_id"), rs.getString("start_time"), rs.getString("end_time"), rs.getString("returned_at"), rs.getString("status"));
                         rentals.add(rental);
                     } catch(Exception e) {
+                        Map<String, Object> f = new LinkedHashMap<>();
+                        f.put("op", "rental.getByRenterId");
+                        f.put("error", e.getClass().getSimpleName());
+                        logger.error("db.query", f);
                         throw new MappingException(e);
                     }
                 }
                 return rentals;
             }
         } catch(SQLException e) {
-            throw handleDatabaseError(e);
+            throw handleDatabaseError(e, "rental.getByRenterId");
         }
     }
 
@@ -161,30 +195,40 @@ public class RentalRepository {
                         Rental rental = new Rental(rs.getInt("rental_id"), rs.getInt("item_id"), rs.getInt("renter_id"), rs.getString("start_time"), rs.getString("end_time"), rs.getString("returned_at"), rs.getString("status"));
                         rentals.add(rental);
                     } catch(Exception e) {
+                        Map<String, Object> f = new LinkedHashMap<>();
+                        f.put("op", "rental.getByStatus");
+                        f.put("error", e.getClass().getSimpleName());
+                        logger.error("db.query", f);
                         throw new MappingException(e);
                     }
                 }
                 return rentals;
             }
         } catch(SQLException e) {
-            throw handleDatabaseError(e);
+            throw handleDatabaseError(e, "rental.getByStatus");
         }
     }
 
-    public RuntimeException handleDatabaseError(SQLException e) {
+    public RuntimeException handleDatabaseError(SQLException e, String op) {
         String msg = e.getMessage().toLowerCase();
+        RuntimeException ex;
         if(msg.contains("does not exist") || msg.contains("cannot open") || msg.contains("unable to open")) {
-            return new DatabaseOpenException(e);
+            ex = new DatabaseOpenException(e);
         } else if(msg.contains("unique")) {
-            return new UniqueException(e);
+            ex = new UniqueException(e);
         } else if(msg.contains("null")) {
-            return new NotNullException(e);
+            ex = new NotNullException(e);
         } else if(msg.contains("foreign key")) {
-            return new ForeignKeyException(e);
+            ex = new ForeignKeyException(e);
         } else if(msg.contains("check")) {
-            return new CheckException(e);
+            ex = new CheckException(e);
         } else {
-            return new RuntimeException("Unexpected error: " + e.getMessage(), e);
+            ex = new RuntimeException("Unexpected error: " + e.getMessage(), e);
         }
+        Map<String, Object> f = new LinkedHashMap<>();
+        f.put("op", op);
+        f.put("error", ex.getClass().getSimpleName());
+        logger.error("db.query", f);
+        return ex;
     }
 }
