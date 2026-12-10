@@ -46,7 +46,7 @@ public class MainTest extends DbTestBase {
                 new PrintStream(buffer, true, StandardCharsets.UTF_8));
 
         String output = buffer.toString(StandardCharsets.UTF_8);
-        assertTrue(output.startsWith("Can't open the database: "));
+        assertTrue(output.startsWith("Can't open the database."));
         assertTrue(!output.contains("Rental tracker"));
     }
 
@@ -66,6 +66,36 @@ public class MainTest extends DbTestBase {
         }
 
         assertTrue(buffer.toString(StandardCharsets.UTF_8).contains("=== Rental tracker ==="));
+    }
+
+    @Test
+    void testNullDbPath() {
+        assertEquals("jdbc:sqlite:app.db", Main.dbUrlFor(new String[0], null));
+    }
+
+    @Test
+    void testBlankDbPath() {
+        assertEquals("jdbc:sqlite:app.db", Main.dbUrlFor(new String[0], " "));
+    }
+
+    @Test
+    void testSomeDirectoryDbPath() {
+        assertEquals("jdbc:sqlite:/app/data/app.db", Main.dbUrlFor(new String[0], "/app/data/app.db"));
+    }
+
+    @Test
+    void testNullLogPath() {
+        assertEquals("app.log", Main.logPath(null));
+    }
+
+    @Test
+    void testBlankLogPath() {
+        assertEquals("app.log", Main.logPath(" "));
+    }
+
+    @Test
+    void testSomeDirectoryLogPath() {
+        assertEquals("/app/data/app.log", Main.logPath("/app/data/app.log"));
     }
 
     private static InputStream input(String... lines) {
