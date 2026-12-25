@@ -1,9 +1,10 @@
 package com.service;
 
 import com.domain.User;
+import com.exceptions.BusinessRuleException;
 import com.exceptions.NotFoundException;
 import com.repository.UserRepository;
-
+import com.password4j.Password;
 import java.util.List;
 import java.util.function.Supplier;
 
@@ -14,27 +15,18 @@ public class UserService {
         this.users = users;
     }
 
-    public User getOrCreateAccount(Supplier<String> usernamePrompt) {
-        List<User> existing = users.readUsers();
-        if (!existing.isEmpty()) {
-            return existing.get(0);
-        }
-        String username = Validation.requireText(usernamePrompt.get(), "Username");
-        users.createUser(username, "");
-        return users.getUserByUsername(username);
-    }
+    public User register(String username, String password) {
+        String name = Validation.requireText(username, "Username");
 
-    public User findOrCreateByUsername(String username) {
-        String name = Validation.requireText(username, "Renter name");
-        try {
-            return users.getUserByUsername(name);
-        } catch (NotFoundException e) {
-            users.createUser(name, "");
-            return users.getUserByUsername(name);
+        if (password == null || password.isBlank()) {
+            throw new BusinessRuleException("Password must not be empty");
         }
-    }
 
-    public User getById(int id) {
-        return users.getUserById(id);
+        String hash = Password.hash(password)
+                .withBcrypt()
+                .getResult();
+
+        users.createUser(name, hash);
+        return users.getUserByUsername(name);
     }
 }
