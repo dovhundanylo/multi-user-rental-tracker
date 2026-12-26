@@ -28,7 +28,7 @@ public class CliTest extends DbTestBase {
     private String runWith(InputStream in) {
         var buffer = new ByteArrayOutputStream();
         var out = new PrintStream(buffer, true, StandardCharsets.UTF_8);
-        var userService = new UserService(userRepo);
+        var userService = new UserService(userRepo, logger);
         var itemService = new ItemService(itemRepo, rentalRepo);
         var rentalService = new RentalService(itemRepo, rentalRepo, userService);
         new Cli(in, out, userService, itemService, rentalService).run();
@@ -219,7 +219,8 @@ public class CliTest extends DbTestBase {
         int owner = createOwner();
         itemRepo.createItem(owner, "Ladder", "6-step", 5);
 
-        // 3 = record a rental, 1 = open Ladder, 1 = rent out, name, days, then the list is empty: 1 = back
+        // 3 = record a rental, 1 = open Ladder, 1 = rent out, name, days, then the list
+        // is empty: 1 = back
         String output = run("3", "1", "1", "meelis", "3", "1", "5");
 
         assertTrue(output.contains("=== Record a rental ==="));
@@ -258,7 +259,8 @@ public class CliTest extends DbTestBase {
         int owner = createOwner();
         seedItems(owner, 6);
 
-        // 3 = record a rental, 6 = next page (only Item6), 1 = open it, 1 = rent out, name, days,
+        // 3 = record a rental, 6 = next page (only Item6), 1 = open it, 1 = rent out,
+        // name, days,
         // the list now has 5 items on one page: 6 = back to menu, 5 = exit
         String output = run("3", "6", "1", "1", "meelis", "2", "6", "5");
 
@@ -275,7 +277,8 @@ public class CliTest extends DbTestBase {
         rentalRepo.createRental(1, 2, "2026-06-16 14:30:00", "2026-06-19 14:30:00");
         itemRepo.updateItem(1, "rented");
 
-        // 4 = confirm a return, 1 = open Ladder, 1 = confirm, then the list is empty: 1 = back
+        // 4 = confirm a return, 1 = open Ladder, 1 = confirm, then the list is empty: 1
+        // = back
         String output = run("4", "1", "1", "1", "5");
 
         assertTrue(output.contains("=== Confirm a return ==="));

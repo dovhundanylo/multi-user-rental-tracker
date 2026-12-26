@@ -25,7 +25,7 @@ public class BusinessRulesTest extends DbTestBase {
 
     @BeforeEach
     void wireServices() {
-        userService = new UserService(userRepo);
+        userService = new UserService(userRepo, logger);
         itemService = new ItemService(itemRepo, rentalRepo);
         rentalService = new RentalService(itemRepo, rentalRepo, userService, FIXED);
     }
@@ -167,10 +167,10 @@ public class BusinessRulesTest extends DbTestBase {
         int owner = createOwner();
         userRepo.createUser("other-owner", "password");
         int other = userRepo.getUserByUsername("other-owner").getId();
-        itemRepo.createItem(owner, "Ladder", "6-step", 5);   // item 1, due in 5 days
-        itemRepo.createItem(owner, "Drill", "cordless", 8);  // item 2, due in 1 day
-        itemRepo.createItem(owner, "Tent", "2-person", 4);   // item 3, already returned
-        itemRepo.createItem(other, "Saw", "hand saw", 2);    // item 4, someone else's
+        itemRepo.createItem(owner, "Ladder", "6-step", 5); // item 1, due in 5 days
+        itemRepo.createItem(owner, "Drill", "cordless", 8); // item 2, due in 1 day
+        itemRepo.createItem(owner, "Tent", "2-person", 4); // item 3, already returned
+        itemRepo.createItem(other, "Saw", "hand saw", 2); // item 4, someone else's
 
         rentalService.recordRental(1, "meelis", 5);
         rentalService.recordRental(2, "marili", 1);

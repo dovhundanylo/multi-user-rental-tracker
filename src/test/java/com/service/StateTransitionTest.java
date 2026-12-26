@@ -9,8 +9,6 @@ import com.domain.User;
 import com.exceptions.BusinessRuleException;
 import com.support.DbTestBase;
 
-import java.util.concurrent.atomic.AtomicInteger;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -21,33 +19,29 @@ public class StateTransitionTest extends DbTestBase {
 
     @BeforeEach
     void wireServices() {
-        userService = new UserService(userRepo);
+        userService = new UserService(userRepo, logger);
         itemService = new ItemService(itemRepo, rentalRepo);
         rentalService = new RentalService(itemRepo, rentalRepo, userService);
     }
 
     @Test
-    void firstLaunchCreatesTheUser() {
-        AtomicInteger asked = new AtomicInteger();
-        User user = userService.getOrCreateAccount(() -> {
-            asked.incrementAndGet();
-            return "liisa";
-        });
+    void registrationCreatesTheUser() {
+        User user = userService.register("liisa", "Test123");
 
-        assertEquals(1, asked.get());
         assertEquals("liisa", user.getUsername());
         assertEquals(1, count("SELECT COUNT(*) FROM users"));
         assertEquals("liisa", text("SELECT username FROM users WHERE id = 1"));
     }
 
     @Test
-    void secondRunLoadsTheSameAccountInsteadOfCreatingANewOne() {
-        User first = userService.getOrCreateAccount(() -> "liisa");
+    void loginReturnsExistingAccount() {
+        User first = userService.register("liisa", "Test123");
 
-        UserService secondRun = new UserService(new com.repository.UserRepository(dbUrl));
-        User second = secondRun.getOrCreateAccount(() -> {
-            throw new AssertionError("the app must not ask for a username again");
-        });
+        UserService secondRun = new UserService(
+                new com.repository.UserRepository(dbUrl, logger),
+                logger);
+
+        User second = secondRun.login("liisa", "Test123");
 
         assertEquals(first.getId(), second.getId());
         assertEquals("liisa", second.getUsername());
@@ -56,8 +50,12 @@ public class StateTransitionTest extends DbTestBase {
 
     @Test
     void blankUsernameIsRejectedAndNothingIsStored() {
-        assertThrows(BusinessRuleException.class, () -> userService.getOrCreateAccount(() -> "   "));
-        assertThrows(BusinessRuleException.class, () -> userService.getOrCreateAccount(() -> null));
+        assertThrows(BusinessRuleException.class,
+                () -> userService.register("   ", "Test123"));
+
+        assertThrows(BusinessRuleException.class,
+                () -> userService.register(null, "Test123"));
+
         assertEquals(0, count("SELECT COUNT(*) FROM users"));
     }
 

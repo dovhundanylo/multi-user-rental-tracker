@@ -4,7 +4,7 @@ import com.infrastructure.Database;
 import com.repository.ItemRepository;
 import com.repository.RentalRepository;
 import com.repository.UserRepository;
-
+import com.infrastructure.Logger;
 import java.io.File;
 import java.sql.DriverManager;
 import java.sql.SQLException;
@@ -20,19 +20,22 @@ public abstract class DbTestBase {
     protected UserRepository userRepo;
     protected ItemRepository itemRepo;
     protected RentalRepository rentalRepo;
+    protected Logger logger;
 
     @BeforeEach
     protected void setUpDatabase() {
         dbUrl = "jdbc:sqlite:" + new File(tempDir, "test.db").getAbsolutePath();
         Database.initSchema(dbUrl);
-        userRepo = new UserRepository(dbUrl);
-        itemRepo = new ItemRepository(dbUrl);
-        rentalRepo = new RentalRepository(dbUrl);
+        logger = new Logger(new File(tempDir, "test.log").getAbsolutePath());
+        userRepo = new UserRepository(dbUrl, logger);
+        itemRepo = new ItemRepository(dbUrl, logger);
+        rentalRepo = new RentalRepository(dbUrl, logger);
+
     }
 
     protected Object scalar(String sql, Object... params) {
         try (var conn = DriverManager.getConnection(dbUrl);
-             var ps = conn.prepareStatement(sql)) {
+                var ps = conn.prepareStatement(sql)) {
             for (int i = 0; i < params.length; i++) {
                 ps.setObject(i + 1, params[i]);
             }
@@ -55,7 +58,7 @@ public abstract class DbTestBase {
 
     protected void execute(String... statements) {
         try (var conn = DriverManager.getConnection(dbUrl);
-             var stmt = conn.createStatement()) {
+                var stmt = conn.createStatement()) {
             for (String sql : statements) {
                 stmt.execute(sql);
             }
