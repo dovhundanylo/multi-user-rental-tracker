@@ -71,4 +71,12 @@ public class RentalService {
             items.updateItem(item.getItem_id(), ItemStatus.AVAILABLE.getDbValue());
         }
     }
+
+    public void rent(int userId, int itemId, int days) {
+        throw new UnsupportedOperationException("Not implemented yet");
+    }
+
+    public void confirmReturn(int userId, int rentalId) {
+        throw new UnsupportedOperationException("Not implemented yet");
+    }
 }

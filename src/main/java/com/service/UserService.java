@@ -37,4 +37,12 @@ public class UserService {
     public User getById(int id) {
         return users.getUserById(id);
     }
+
+    public User register(String username, String password) {
+        throw new UnsupportedOperationException("Not implemented yet");
+    }
+
+    public User login(String username, String password) {
+        throw new UnsupportedOperationException("Not implemented yet");
+    }
 }

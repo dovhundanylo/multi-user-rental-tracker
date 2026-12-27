@@ -1,3 +1,4 @@
+
 package com;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -31,7 +32,7 @@ public class MainTest extends DbTestBase {
         String url = "jdbc:sqlite:" + new File(tempDir, "fresh.db").getAbsolutePath();
         var buffer = new ByteArrayOutputStream();
 
-        Main.run(url, input("liisa", "5"), new PrintStream(buffer, true, StandardCharsets.UTF_8));
+        Main.run(url, input("2", "liisa", "secret", "5"), new PrintStream(buffer, true, StandardCharsets.UTF_8));
 
         String output = buffer.toString(StandardCharsets.UTF_8);
         assertTrue(output.contains("Goodbye!"));
@@ -56,7 +57,7 @@ public class MainTest extends DbTestBase {
         PrintStream realOut = System.out;
         var buffer = new ByteArrayOutputStream();
         try {
-            System.setIn(input("liisa", "5"));
+            System.setIn(input("2", "liisa", "secret", "5"));
             System.setOut(new PrintStream(buffer, true, StandardCharsets.UTF_8));
 
             Main.main(new String[] {new File(tempDir, "main.db").getAbsolutePath()});

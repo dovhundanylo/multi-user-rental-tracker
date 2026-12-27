@@ -1,9 +1,11 @@
+
 package com.transport;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.infrastructure.Logger;
 import com.service.ItemService;
 import com.service.RentalService;
 import com.service.UserService;
@@ -12,15 +14,36 @@ import com.support.DbTestBase;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.File;
 import java.io.InputStream;
 import java.io.PrintStream;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
 public class CliTest extends DbTestBase {
 
+    /** Registers "liisa" (password "secret") and returns her id. */
+    @Override
+    protected int createOwner() {
+        new UserService(userRepo).register("liisa", "secret");
+        return userRepo.getUserByUsername("liisa").getId();
+    }
+
+    /** Logs in as liisa, then types the given lines. */
     private String run(String... lines) {
+        String[] all = new String[lines.length + 3];
+        all[0] = "1";
+        all[1] = "liisa";
+        all[2] = "secret";
+        System.arraycopy(lines, 0, all, 3, lines.length);
+        return type(all);
+    }
+
+    private String type(String... lines) {
         String input = lines.length == 0 ? "" : String.join("\n", lines) + "\n";
         return runWith(new ByteArrayInputStream(input.getBytes(StandardCharsets.UTF_8)));
     }
@@ -31,8 +54,26 @@ public class CliTest extends DbTestBase {
         var userService = new UserService(userRepo);
         var itemService = new ItemService(itemRepo, rentalRepo);
         var rentalService = new RentalService(itemRepo, rentalRepo, userService);
-        new Cli(in, out, userService, itemService, rentalService).run();
+        var logger = new Logger(logFile().toString());
+        new Cli(in, out, userService, itemService, rentalService, logger).run();
         return buffer.toString(StandardCharsets.UTF_8);
+    }
+
+    private Path logFile() {
+        return new File(tempDir, "test.log").toPath();
+    }
+
+    private String log() {
+        try {
+            return Files.exists(logFile()) ? Files.readString(logFile()) : "";
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private int createOther() {
+        userRepo.createUser("meelis", "not-a-real-hash");
+        return userRepo.getUserByUsername("meelis").getId();
     }
 
     private int seedItems(int owner, int howMany) {
@@ -43,34 +84,61 @@ public class CliTest extends DbTestBase {
     }
 
     @Test
-    void firstLaunchAsksForAUsernameStoresItAndShowsTheMenu() {
-        String output = run("liisa", "5");
+    void registeringLogsTheUserInAndShowsTheMenu() {
+        String output = type("2", "liisa", "secret", "5");
 
-        assertTrue(output.contains("Choose a username: "));
-        assertTrue(output.contains("=== Rental tracker ==="));
-        assertTrue(output.contains("1) List an item"));
-        assertTrue(output.contains("5) Exit"));
-        assertTrue(output.contains("Goodbye!"));
-        assertEquals("liisa", text("SELECT username FROM users WHERE id = 1"));
+        assertTrue(output.contains("Do you have an account?"));
+        assertTrue(output.contains("Account created. Logged in as liisa"));
+        assertTrue(output.contains("3) Browse listings"));
+        assertEquals(1, count("SELECT COUNT(*) FROM users WHERE username = 'liisa'"));
     }
 
     @Test
-    void aBlankUsernameIsAskedAgain() {
-        String output = run("", "liisa", "5");
-
-        assertTrue(output.contains("Error: Username must not be empty"));
-        assertEquals(1, count("SELECT COUNT(*) FROM users"));
-    }
-
-    @Test
-    void laterLaunchesLoadTheAccountWithoutAsking() {
+    void aTakenUsernameIsRefusedAndTheEntryMenuReturns() {
         createOwner();
 
-        String output = run("5");
+        String output = type("2", "liisa", "other", "1", "liisa", "secret", "5");
 
-        assertFalse(output.contains("Choose a username"));
+        assertTrue(output.contains("Error: Username is already taken"));
         assertTrue(output.contains("Logged in as liisa"));
         assertEquals(1, count("SELECT COUNT(*) FROM users"));
+    }
+
+    @Test
+    void aWrongPasswordDoesNotLogInAndIsNotLogged() {
+        createOwner();
+
+        String output = type("1", "liisa", "hunter2-wrong");
+
+        assertTrue(output.contains("Error: Wrong username or password"));
+        assertFalse(output.contains("1) List an item"));
+        assertTrue(log().contains("WARN  | operation.rejected | op=user.login"));
+        assertFalse(log().contains("hunter2-wrong"));
+    }
+
+    @Test
+    void anUnknownEntryChoiceIsAnswered() {
+        String output = type("7");
+
+        assertTrue(output.contains("Please enter 1 or 2."));
+    }
+
+    @Test
+    void browseShowsOnlyOtherPeoplesAvailableItems() {
+        int me = createOwner();
+        int other = createOther();
+        itemRepo.createItem(me, "MyLadder", "mine", 5);
+        itemRepo.createItem(other, "Tent", "4-person", 6);
+        itemRepo.createItem(other, "Saw", "circular", 5);
+        itemRepo.updateItem(3, "unlisted");
+
+        String output = run("3", "2", "5");
+
+        assertTrue(output.contains("=== Listings ==="));
+        assertTrue(output.contains("Tent"));
+        assertTrue(output.contains("6/day   meelis"));
+        assertFalse(output.contains("MyLadder"));
+        assertFalse(output.contains("Saw"));
     }
 
     @Test
@@ -204,7 +272,7 @@ public class CliTest extends DbTestBase {
     void anItemStillOutCannotBeRelistedAndTheUserStaysInTheList() {
         int owner = createOwner();
         itemRepo.createItem(owner, "Ladder", "6-step", 5);
-        userRepo.createUser("meelis", "password");
+        createOther();
         rentalRepo.createRental(1, 2, "2026-06-16 14:30:00", "2026-06-19 14:30:00");
         itemRepo.updateItem(1, "unlisted");
 
@@ -215,26 +283,21 @@ public class CliTest extends DbTestBase {
     }
 
     @Test
-    void recordingARentalWithANewRenterFlipsTheItemToRented() {
-        int owner = createOwner();
-        itemRepo.createItem(owner, "Ladder", "6-step", 5);
+    void rentingRecordsTheLoggedInUserAsRenter() {
+        int me = createOwner();
+        itemRepo.createItem(createOther(), "Ladder", "6-step", 5);
 
-        // 3 = record a rental, 1 = open Ladder, 1 = rent out, name, days, then the list is empty: 1 = back
-        String output = run("3", "1", "1", "meelis", "3", "1", "5");
+        String output = run("3", "1", "1", "3", "1", "5");
 
-        assertTrue(output.contains("=== Record a rental ==="));
-        assertTrue(output.contains("1) Ladder           5 per day"));
-        assertTrue(output.contains("Rental recorded."));
-        assertTrue(output.contains("(nothing here yet)"));
+        assertTrue(output.contains("Rented for 3 day(s)."));
         assertEquals("rented", text("SELECT status FROM listed_items WHERE item_id = 1"));
-        assertEquals("meelis", text("SELECT username FROM users WHERE id = 2"));
-        assertEquals(1, count("SELECT COUNT(*) FROM rentals WHERE item_id = 1 AND renter_id = 2"));
+        assertEquals(1, count("SELECT COUNT(*) FROM rentals WHERE renter_id = ?", me));
     }
 
     @Test
-    void goingBackFromTheRentDetailRentsNothing() {
-        int owner = createOwner();
-        itemRepo.createItem(owner, "Ladder", "6-step", 5);
+    void goingBackFromAListingRentsNothing() {
+        createOwner();
+        itemRepo.createItem(createOther(), "Ladder", "6-step", 5);
 
         run("3", "1", "2", "2", "5");
 
@@ -243,35 +306,32 @@ public class CliTest extends DbTestBase {
 
     @Test
     void aRefusedRentalShowsTheErrorAndKeepsTheUserInTheList() {
-        int owner = createOwner();
-        itemRepo.createItem(owner, "Ladder", "6-step", 5);
+        createOwner();
+        itemRepo.createItem(createOther(), "Ladder", "6-step", 5);
 
-        String output = run("3", "1", "1", "meelis", "0", "2", "5");
+        String output = run("3", "1", "1", "0", "2", "5");
 
         assertTrue(output.contains("Error: Duration must be greater than 0"));
-        assertEquals("available", text("SELECT status FROM listed_items WHERE item_id = 1"));
+        assertTrue(log().contains("op=item.browse"));
         assertEquals(0, count("SELECT COUNT(*) FROM rentals"));
     }
 
     @Test
     void theListStaysOnAValidPageWhenItShrinks() {
-        int owner = createOwner();
-        seedItems(owner, 6);
+        createOwner();
+        seedItems(createOther(), 6);
 
-        // 3 = record a rental, 6 = next page (only Item6), 1 = open it, 1 = rent out, name, days,
-        // the list now has 5 items on one page: 6 = back to menu, 5 = exit
-        String output = run("3", "6", "1", "1", "meelis", "2", "6", "5");
+        String output = run("3", "6", "1", "1", "2", "6", "5");
 
-        assertTrue(output.contains("Rental recorded."));
+        assertTrue(output.contains("Rented for 2 day(s)."));
         assertEquals("rented", text("SELECT status FROM listed_items WHERE item_name = 'Item6'"));
-        assertTrue(output.contains("Goodbye!"));
     }
 
     @Test
     void confirmingAReturnClosesTheRentalAndFreesTheItem() {
         int owner = createOwner();
         itemRepo.createItem(owner, "Ladder", "6-step", 5);
-        userRepo.createUser("meelis", "password");
+        createOther();
         rentalRepo.createRental(1, 2, "2026-06-16 14:30:00", "2026-06-19 14:30:00");
         itemRepo.updateItem(1, "rented");
 
@@ -294,7 +354,7 @@ public class CliTest extends DbTestBase {
         int owner = createOwner();
         itemRepo.createItem(owner, "Ladder", "6-step", 5);
         itemRepo.createItem(owner, "Drill", "cordless", 8);
-        userRepo.createUser("meelis", "password");
+        createOther();
         rentalRepo.createRental(1, 2, "2026-06-16 14:30:00", "2026-06-25 14:30:00");
         rentalRepo.createRental(2, 2, "2026-06-16 14:30:00", "2026-06-18 14:30:00");
         itemRepo.updateItem(1, "rented");
@@ -309,7 +369,7 @@ public class CliTest extends DbTestBase {
     void goingBackFromTheReturnDetailChangesNothing() {
         int owner = createOwner();
         itemRepo.createItem(owner, "Ladder", "6-step", 5);
-        userRepo.createUser("meelis", "password");
+        createOther();
         rentalRepo.createRental(1, 2, "2026-06-16 14:30:00", "2026-06-19 14:30:00");
         itemRepo.updateItem(1, "rented");
 
@@ -322,24 +382,47 @@ public class CliTest extends DbTestBase {
     // ---- failures and end of input ----
 
     @Test
-    void anUnexpectedDatabaseFailureIsShownAndTheMenuKeepsWorking() {
+    void aDatabaseFailureHidesTheDetailFromTheUserAndLogsIt() {
         createOwner();
         execute("DROP TABLE listed_items;");
 
         String output = run("2", "5");
 
-        assertTrue(output.contains("Error: "));
+        assertTrue(output.contains("Error: Something went wrong. Please try again."));
+        assertFalse(output.toLowerCase().contains("sqlite"));
         assertTrue(output.contains("Goodbye!"));
+        assertTrue(log().contains("ERROR | operation.failed | op=item.inventory"));
     }
 
     @Test
-    void aDatabaseFailureAtStartUpIsShownInsteadOfCrashing() {
-        execute("DROP TABLE users;");
+    void aMissingRecordIsExplainedAndLogged() {
+        createOwner();
+        execute("INSERT INTO listed_items(owner_id, item_name, cost_per_day) VALUES (99, 'Ghost', 1)");
 
-        String output = run("5");
+        String output = run("3", "2", "5");
 
-        assertTrue(output.contains("Error: "));
-        assertFalse(output.contains("=== Rental tracker ==="));
+        assertTrue(output.contains("Error: That record no longer exists."));
+        assertTrue(log().contains("operation.not_found"));
+    }
+
+    @Test
+    void aRowThatCannotBeMappedIsExplained() {
+        createOwner();
+        var items = new ItemService(itemRepo, rentalRepo) {
+            @Override
+            public java.util.List<com.domain.Item> inventory(int ownerId) {
+                throw new com.exceptions.MappingException(new IllegalStateException("bad row"));
+            }
+        };
+        var users = new UserService(userRepo);
+        var buffer = new ByteArrayOutputStream();
+        var in = new ByteArrayInputStream("1\nliisa\nsecret\n2\n5\n".getBytes(StandardCharsets.UTF_8));
+
+        new Cli(in, new PrintStream(buffer, true, StandardCharsets.UTF_8), users, items,
+                new RentalService(itemRepo, rentalRepo, users), new Logger(logFile().toString())).run();
+
+        assertTrue(buffer.toString(StandardCharsets.UTF_8).contains("That record is damaged"));
+        assertTrue(log().contains("operation.bad_record"));
     }
 
     @Test

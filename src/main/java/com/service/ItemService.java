@@ -57,4 +57,17 @@ public class ItemService {
         current.requireMoveTo(ItemStatus.AVAILABLE);
         items.updateItem(itemId, ItemStatus.AVAILABLE.getDbValue());
     }
+
+    public List<Item> browseListings(int userId) {
+        throw new UnsupportedOperationException("Not implemented yet");
+    }
+
+    public void delist(int userId, int itemId) {
+        throw new UnsupportedOperationException("Not implemented yet");
+    }
+
+    public void relist(int userId, int itemId) {
+        throw new UnsupportedOperationException("Not implemented yet");
+    }
 }
+
