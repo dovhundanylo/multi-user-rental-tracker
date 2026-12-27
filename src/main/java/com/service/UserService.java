@@ -44,7 +44,7 @@ public class UserService {
         } catch (UniqueException e) {
             logger.warn("register.failed", Map.of("reason", "duplicate_username"));
 
-            throw new BusinessRuleException("Username already exists");
+            throw new BusinessRuleException("Username is already taken");
         }
 
         User user = users.getUserByUsername(name);
@@ -73,7 +73,7 @@ public class UserService {
         } catch (NotFoundException e) {
             logger.warn("login.failed", Map.of("reason", "user_not_found"));
 
-            throw new BusinessRuleException("Invalid username or password");
+            throw new BusinessRuleException("Wrong username or password");
         }
 
         String hash = user.getPassword();
@@ -85,7 +85,7 @@ public class UserService {
         }
 
         logger.warn("login.failed", Map.of("reason", "incorrect_password", "user_id", user.getId()));
-        throw new BusinessRuleException("Invalid username or password");
+        throw new BusinessRuleException("Wrong username or password");
 
     }
 

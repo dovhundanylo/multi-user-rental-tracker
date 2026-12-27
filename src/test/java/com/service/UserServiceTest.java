@@ -166,4 +166,13 @@ public class UserServiceTest extends DbTestBase {
         assertFalse(logs.contains(user.getPassword()));
     }
 
+    @Test
+    void shouldLoginWithCorrectCredentials() {
+        User registered = userService.register("Vlad", "Test123");
+
+        User loggedIn = userService.login("Vlad", "Test123");
+
+        assertEquals(registered.getId(), loggedIn.getId());
+        assertEquals(registered.getUsername(), loggedIn.getUsername());
+    }
 }

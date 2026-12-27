@@ -27,7 +27,7 @@ public class ItemService {
         return items.getItemByOwnerId(ownerId);
     }
 
-    public List<Item> browseListing(int currentuserId) {
+    public List<Item> browseListings(int currentuserId) {
         return items.browseListings(currentuserId);
     }
 
@@ -41,7 +41,7 @@ public class ItemService {
         }
     }
 
-    public void delist(int itemId, int currentuserId) {
+    public void delist(int currentuserId, int itemId) {
         Item item = items.getItemByItemId(itemId);
         int ownerId = item.getOwner_id();
 
@@ -51,11 +51,11 @@ public class ItemService {
         items.updateItem(itemId, ItemStatus.UNLISTED.getDbValue());
     }
 
-    public void relist(int itemId, int currentuserId) {
+    public void relist(int currentUserId, int itemId) {
 
         Item item = items.getItemByItemId(itemId);
         int ownerId = item.getOwner_id();
-        requireOwnership(ownerId, currentuserId);
+        requireOwnership(ownerId, currentUserId);
 
         ItemStatus current = ItemStatus.fromDb(item.getStatus());
 
