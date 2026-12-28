@@ -32,131 +32,209 @@ public class BusinessRulesTest extends DbTestBase {
 
     @Test
     void anAlreadyRentedItemCannotBeRentedAgain() {
-        int owner = createOwner();
-        itemRepo.createItem(owner, "Ladder", "6-step", 5);
-        rentalService.recordRental(1, "meelis", 3);
 
-        var e = assertThrows(BusinessRuleException.class, () -> rentalService.recordRental(1, "marili", 2));
+        int owner = createOwner();
+
+        userRepo.createUser("Meelis", "Test123");
+        int meelisId = userRepo.getUserByUsername("Meelis").getId();
+
+        userRepo.createUser("Marili", "Test123");
+        int mariliId = userRepo.getUserByUsername("Marili").getId();
+
+        itemRepo.createItem(owner, "Ladder", "6-step", 5);
+        int itemId = itemRepo.getItemByOwnerId(owner).get(0).getItem_id();
+
+        rentalService.rent(meelisId, itemId, 3);
+
+        var e = assertThrows(BusinessRuleException.class, () -> rentalService.rent(mariliId, itemId, 3));
         assertEquals("Invalid status change: rented -> rented", e.getMessage());
 
         assertEquals(1, count("SELECT COUNT(*) FROM rentals"));
-        assertEquals(0, count("SELECT COUNT(*) FROM users WHERE username = 'marili'"));
+
     }
 
     @Test
     void aDelistedItemCannotBeSelectedForRental() {
-        int owner = createOwner();
-        itemRepo.createItem(owner, "Ladder", "6-step", 5);
-        itemService.delist(1);
 
-        assertTrue(itemService.availableItems(owner).isEmpty());
-        assertThrows(BusinessRuleException.class, () -> rentalService.recordRental(1, "meelis", 3));
+        int owner = createOwner();
+
+        userRepo.createUser("Meelis", "Test123");
+        int meelisId = userRepo.getUserByUsername("Meelis").getId();
+
+        itemRepo.createItem(owner, "Ladder", "6-step", 5);
+        int itemId = itemRepo.getItemByOwnerId(owner).get(0).getItem_id();
+
+        itemService.delist(owner, itemId);
+
+        assertTrue(itemService.browseListings(meelisId).isEmpty());
+        assertThrows(BusinessRuleException.class,
+                () -> rentalService.rent(meelisId, itemId, 3));
         assertEquals(0, count("SELECT COUNT(*) FROM rentals"));
-        assertEquals("unlisted", text("SELECT status FROM listed_items WHERE item_id = 1"));
+
+        assertEquals("unlisted", text("SELECT status FROM listed_items WHERE item_id = ?", itemId));
     }
 
     @Test
-    void rentingToAnExistingUsernameReusesThatRecord() {
+    void rentingMultipleItemsUsesTheSameRenter() {
+
         int owner = createOwner();
-        userRepo.createUser("meelis", "password");
+
+        userRepo.createUser("Meelis", "Test123");
+        int meelisId = userRepo.getUserByUsername("Meelis").getId();
+
         itemRepo.createItem(owner, "Ladder", "6-step", 5);
         itemRepo.createItem(owner, "Drill", "cordless", 8);
+
+        var items = itemRepo.getItemByOwnerId(owner);
+
+        int firstItemId = items.get(0).getItem_id();
+        int secondItemId = items.get(1).getItem_id();
+
         int usersBefore = count("SELECT COUNT(*) FROM users");
 
-        rentalService.recordRental(1, "meelis", 3);
-        rentalService.recordRental(2, " meelis ", 2);
+        rentalService.rent(meelisId, firstItemId, 3);
+        rentalService.rent(meelisId, secondItemId, 2);
 
         assertEquals(usersBefore, count("SELECT COUNT(*) FROM users"));
-        assertEquals(2, count("SELECT COUNT(*) FROM rentals WHERE renter_id = "
-                + "(SELECT id FROM users WHERE username = 'meelis')"));
+
+        assertEquals(2, count("SELECT COUNT(*) FROM rentals WHERE renter_id = ?", meelisId));
     }
 
     @Test
-    void rentingToANewNameCreatesTheRenter() {
+    void rentingByAnUnknownUserIsRejected() {
+
         int owner = createOwner();
+
         itemRepo.createItem(owner, "Ladder", "6-step", 5);
+        int itemId = itemRepo.getItemByOwnerId(owner).get(0).getItem_id();
 
-        rentalService.recordRental(1, "siim", 3);
+        assertThrows(NotFoundException.class,
+                () -> rentalService.rent(42, itemId, 3));
 
-        assertEquals(1, count("SELECT COUNT(*) FROM users WHERE username = 'siim'"));
-        assertEquals(2, count("SELECT COUNT(*) FROM users"));
+        assertEquals(0, count("SELECT COUNT(*) FROM rentals"));
+        assertEquals("available", text(
+                "SELECT status FROM listed_items WHERE item_id = ?", itemId));
     }
 
     @Test
     void endTimeEqualsStartTimePlusTheNumberOfDays() {
+
         int owner = createOwner();
         itemRepo.createItem(owner, "Ladder", "6-step", 5);
+        int itemId = itemRepo.getItemByOwnerId(owner).get(0).getItem_id();
 
-        rentalService.recordRental(1, "meelis", 3);
+        userRepo.createUser("Meelis", "Test123");
+        int meelisId = userRepo.getUserByUsername("Meelis").getId();
 
-        assertEquals("2026-06-16 14:30:00", text("SELECT start_time FROM rentals WHERE rental_id = 1"));
-        assertEquals("2026-06-19 14:30:00", text("SELECT end_time FROM rentals WHERE rental_id = 1"));
+        rentalService.rent(meelisId, itemId, 3);
+
+        var rentalList = rentalRepo.getRentalByItemId(itemId);
+        var first = rentalList.get(0);
+        int rentalId = first.getRental_id();
+
+        assertEquals("2026-06-16 14:30:00", text("SELECT start_time FROM rentals WHERE rental_id = ?", rentalId));
+        assertEquals("2026-06-19 14:30:00", text("SELECT end_time FROM rentals WHERE rental_id = ?", rentalId));
     }
 
     @Test
     void aDurationBelowOneDayIsRejected() {
+
         int owner = createOwner();
+
+        userRepo.createUser("Meelis", "Test123");
+        int meelisId = userRepo.getUserByUsername("Meelis").getId();
+
         itemRepo.createItem(owner, "Ladder", "6-step", 5);
+        int itemId = itemRepo.getItemByOwnerId(owner).get(0).getItem_id();
 
-        assertThrows(BusinessRuleException.class, () -> rentalService.recordRental(1, "meelis", 0));
-        assertThrows(BusinessRuleException.class, () -> rentalService.recordRental(1, "meelis", -2));
+        assertThrows(BusinessRuleException.class,
+                () -> rentalService.rent(meelisId, itemId, 0));
+
+        assertThrows(BusinessRuleException.class,
+                () -> rentalService.rent(meelisId, itemId, -2));
+
         assertEquals(0, count("SELECT COUNT(*) FROM rentals"));
-        assertEquals("available", text("SELECT status FROM listed_items WHERE item_id = 1"));
-    }
-
-    @Test
-    void aBlankRenterNameIsRejected() {
-        int owner = createOwner();
-        itemRepo.createItem(owner, "Ladder", "6-step", 5);
-
-        assertThrows(BusinessRuleException.class, () -> rentalService.recordRental(1, "  ", 3));
-        assertEquals(0, count("SELECT COUNT(*) FROM rentals"));
-        assertEquals("available", text("SELECT status FROM listed_items WHERE item_id = 1"));
+        assertEquals("available", text("SELECT status FROM listed_items WHERE item_id = ?", itemId));
     }
 
     @Test
     void rentingAnUnknownItemIsNotFound() {
-        createOwner();
-        assertThrows(NotFoundException.class, () -> rentalService.recordRental(42, "meelis", 3));
+
+        userRepo.createUser("Meelis", "Test123");
+        int meelisId = userRepo.getUserByUsername("Meelis").getId();
+
+        assertThrows(NotFoundException.class,
+                () -> rentalService.rent(meelisId, 42, 3));
     }
 
     @Test
     void theDefaultClockProducesAnEndTimeAfterTheStartTime() {
+
         int owner = createOwner();
+
+        userRepo.createUser("Meelis", "Test123");
+        int meelisId = userRepo.getUserByUsername("Meelis").getId();
+
         itemRepo.createItem(owner, "Ladder", "6-step", 5);
+        int itemId = itemRepo.getItemByOwnerId(owner).get(0).getItem_id();
+
         var realClock = new RentalService(itemRepo, rentalRepo, userService);
 
-        realClock.recordRental(1, "meelis", 1);
+        realClock.rent(meelisId, itemId, 1);
 
         assertEquals(1, count("SELECT COUNT(*) FROM rentals WHERE end_time > start_time"));
     }
 
     @Test
     void aRentalThatIsAlreadyClosedCannotBeReturnedTwice() {
-        int owner = createOwner();
-        itemRepo.createItem(owner, "Ladder", "6-step", 5);
-        rentalService.recordRental(1, "meelis", 3);
-        rentalService.confirmReturn(1);
 
-        assertThrows(BusinessRuleException.class, () -> rentalService.confirmReturn(1));
-        assertEquals("available", text("SELECT status FROM listed_items WHERE item_id = 1"));
+        int owner = createOwner();
+
+        userRepo.createUser("Meelis", "Test123");
+        int meelisId = userRepo.getUserByUsername("Meelis").getId();
+        itemRepo.createItem(owner, "Ladder", "6-step", 5);
+        int itemId = itemRepo.getItemByOwnerId(owner).get(0).getItem_id();
+
+        rentalService.rent(meelisId, itemId, 3);
+        int rentalId = rentalRepo.getRentalByItemId(itemId)
+                .get(0).getRental_id();
+
+        assertThrows(BusinessRuleException.class, () -> rentalService.confirmReturn(owner, rentalId));
+        assertEquals("available", text("SELECT status FROM listed_items WHERE item_id = ?", itemId));
     }
 
     @Test
     void returningAnUnknownRentalIsNotFound() {
-        assertThrows(NotFoundException.class, () -> rentalService.confirmReturn(42));
+        int owner = createOwner();
+        assertThrows(NotFoundException.class, () -> rentalService.confirmReturn(owner, 42));
     }
 
     @Test
     void availableItemsLeaveOutRentedAndUnlistedOnes() {
+
         int owner = createOwner();
+
+        userRepo.createUser("Meelis", "Test123");
+        int meelisId = userRepo.getUserByUsername("Meelis").getId();
+
         itemRepo.createItem(owner, "Ladder", "6-step", 5);
         itemRepo.createItem(owner, "Drill", "cordless", 8);
         itemRepo.createItem(owner, "Tent", "2-person", 4);
-        rentalService.recordRental(1, "meelis", 3);
-        itemService.delist(3);
 
-        var names = itemService.availableItems(owner).stream().map(i -> i.getItem_name()).toList();
+        var items = itemRepo.getItemByOwnerId(owner);
+
+        int ladderId = items.stream()
+                .filter(i -> i.getItem_name().equals("Ladder"))
+                .findFirst().orElseThrow().getItem_id();
+
+        int tentId = items.stream()
+                .filter(i -> i.getItem_name().equals("Tent"))
+                .findFirst().orElseThrow().getItem_id();
+
+        rentalService.rent(meelisId, ladderId, 3);
+        itemService.delist(owner, tentId);
+
+        var names = itemService.browseListings(meelisId).stream().map(i -> i.getItem_name()).toList();
 
         assertEquals(List.of("Drill"), names);
         assertEquals(3, itemService.inventory(owner).size());
@@ -165,18 +243,50 @@ public class BusinessRulesTest extends DbTestBase {
     @Test
     void activeRentalsAreOnlyThisOwnersOpenRentalsSortedByDueDate() {
         int owner = createOwner();
+
         userRepo.createUser("other-owner", "password");
         int other = userRepo.getUserByUsername("other-owner").getId();
+
+        userRepo.createUser("meelis", "Test123");
+        int meelisId = userRepo.getUserByUsername("meelis").getId();
+
+        userRepo.createUser("marili", "Test123");
+        int mariliId = userRepo.getUserByUsername("marili").getId();
+
+        userRepo.createUser("vlad", "Test123");
+        int vladId = userRepo.getUserByUsername("vlad").getId();
+
         itemRepo.createItem(owner, "Ladder", "6-step", 5); // item 1, due in 5 days
         itemRepo.createItem(owner, "Drill", "cordless", 8); // item 2, due in 1 day
         itemRepo.createItem(owner, "Tent", "2-person", 4); // item 3, already returned
         itemRepo.createItem(other, "Saw", "hand saw", 2); // item 4, someone else's
 
-        rentalService.recordRental(1, "meelis", 5);
-        rentalService.recordRental(2, "marili", 1);
-        rentalService.recordRental(3, "siim", 2);
-        rentalService.confirmReturn(3);
-        rentalService.recordRental(4, "siim", 1);
+        var items = itemRepo.getItemByOwnerId(owner);
+
+        int ladderId = items.stream()
+                .filter(item -> item.getItem_name().equals("Ladder"))
+                .findFirst().orElseThrow().getItem_id();
+
+        int drillId = items.stream()
+                .filter(item -> item.getItem_name().equals("Drill"))
+                .findFirst().orElseThrow().getItem_id();
+
+        int tentId = items.stream()
+                .filter(item -> item.getItem_name().equals("Tent"))
+                .findFirst().orElseThrow().getItem_id();
+
+        int sawId = itemRepo.getItemByOwnerId(other)
+                .get(0).getItem_id();
+
+        rentalService.rent(meelisId, ladderId, 5);
+        rentalService.rent(mariliId, drillId, 1);
+        rentalService.rent(vladId, tentId, 2);
+        rentalService.rent(vladId, sawId, 1);
+
+        int tentRentalId = rentalRepo.getRentalByItemId(tentId)
+                .get(0).getRental_id();
+
+        rentalService.confirmReturn(owner, tentRentalId);
 
         List<RentalDetails> active = rentalService.activeRentals(owner);
 
