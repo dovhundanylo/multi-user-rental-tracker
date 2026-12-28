@@ -74,104 +74,157 @@ public class StateTransitionTest extends DbTestBase {
     @Test
     void recordingARentalSetsTheItemToRented() {
         int owner = createOwner();
+
+        userRepo.createUser("meelis", "Test123");
+        int meelisId = userRepo.getUserByUsername("meelis").getId();
+
         itemRepo.createItem(owner, "Ladder", "6-step", 5);
+        int itemId = itemRepo.getItemByOwnerId(owner).get(0).getItem_id();
 
-        rentalService.recordRental(1, "meelis", 3);
+        rentalService.rent(meelisId, itemId, 3);
 
-        assertEquals("rented", text("SELECT status FROM listed_items WHERE item_id = 1"));
-        assertEquals(1, count("SELECT COUNT(*) FROM rentals WHERE item_id = 1 AND status = 'active'"));
+        assertEquals("rented", text("SELECT status FROM listed_items WHERE item_id = ?", itemId));
+        assertEquals(1, count("SELECT COUNT(*) FROM rentals WHERE item_id = ? AND status = 'active'", itemId));
     }
 
     @Test
     void confirmingAReturnSetsTheItemBackToAvailable() {
         int owner = createOwner();
+
+        userRepo.createUser("meelis", "Test123");
+        int meelisId = userRepo.getUserByUsername("meelis").getId();
+
         itemRepo.createItem(owner, "Ladder", "6-step", 5);
-        rentalService.recordRental(1, "meelis", 3);
+        int itemId = itemRepo.getItemByOwnerId(owner).get(0).getItem_id();
 
-        rentalService.confirmReturn(1);
+        rentalService.rent(meelisId, itemId, 3);
 
-        assertEquals("available", text("SELECT status FROM listed_items WHERE item_id = 1"));
-        assertEquals("closed", text("SELECT status FROM rentals WHERE rental_id = 1"));
-        assertNotNull(scalar("SELECT returned_at FROM rentals WHERE rental_id = 1"));
+        int rentalId = rentalRepo.getRentalByItemId(itemId)
+                .get(0).getRental_id();
+
+        rentalService.confirmReturn(owner, rentalId);
+
+        assertEquals("available", text("SELECT status FROM listed_items WHERE item_id = ?", itemId));
+        assertEquals("closed", text("SELECT status FROM rentals WHERE rental_id = ?", rentalId));
+        assertNotNull(scalar("SELECT returned_at FROM rentals WHERE rental_id = ?", rentalId));
         assertEquals(1, count("SELECT COUNT(*) FROM rentals"));
     }
 
     @Test
     void anItemDelistedWhileOutStaysUnlistedAfterTheReturn() {
+
         int owner = createOwner();
+
+        userRepo.createUser("meelis", "Test123");
+        int meelisId = userRepo.getUserByUsername("meelis").getId();
+
         itemRepo.createItem(owner, "Ladder", "6-step", 5);
-        rentalService.recordRental(1, "meelis", 3);
-        itemService.delist(1);
-        assertEquals("unlisted", text("SELECT status FROM listed_items WHERE item_id = 1"));
+        int itemId = itemRepo.getItemByOwnerId(owner).get(0).getItem_id();
 
-        rentalService.confirmReturn(1);
+        rentalService.rent(meelisId, itemId, 3);
+        itemService.delist(owner, itemId);
 
-        assertEquals("unlisted", text("SELECT status FROM listed_items WHERE item_id = 1"));
-        assertEquals("closed", text("SELECT status FROM rentals WHERE rental_id = 1"));
-        assertNotNull(scalar("SELECT returned_at FROM rentals WHERE rental_id = 1"));
+        assertEquals("unlisted", text("SELECT status FROM listed_items WHERE item_id = ?", itemId));
+
+        int rentalId = rentalRepo.getRentalByItemId(itemId)
+                .get(0).getRental_id();
+
+        rentalService.confirmReturn(owner, rentalId);
+
+        assertEquals("unlisted", text("SELECT status FROM listed_items WHERE item_id = ?", itemId));
+        assertEquals("closed", text("SELECT status FROM rentals WHERE rental_id = ?", rentalId));
+        assertNotNull(scalar("SELECT returned_at FROM rentals WHERE rental_id = ?", rentalId));
     }
 
     @Test
     void delistingAnAvailableItemMakesItUnlisted() {
         int owner = createOwner();
+
         itemRepo.createItem(owner, "Ladder", "6-step", 5);
+        int itemId = itemRepo.getItemByOwnerId(owner).get(0).getItem_id();
 
-        itemService.delist(1);
+        itemService.delist(owner, itemId);
 
-        assertEquals("unlisted", text("SELECT status FROM listed_items WHERE item_id = 1"));
+        assertEquals("unlisted", text("SELECT status FROM listed_items WHERE item_id = ?", itemId));
     }
 
     @Test
     void relistingAnUnlistedItemMakesItAvailable() {
         int owner = createOwner();
+
         itemRepo.createItem(owner, "Ladder", "6-step", 5);
-        itemRepo.updateItem(1, "unlisted");
+        int itemId = itemRepo.getItemByOwnerId(owner).get(0).getItem_id();
 
-        itemService.relist(1);
+        itemRepo.updateItem(itemId, "unlisted");
+        itemService.relist(owner, itemId);
 
-        assertEquals("available", text("SELECT status FROM listed_items WHERE item_id = 1"));
+        assertEquals("available", text("SELECT status FROM listed_items WHERE item_id = ?", itemId));
     }
 
     @Test
     void anItemStillOutCannotBeRelistedUntilItIsReturned() {
+
         int owner = createOwner();
+
+        userRepo.createUser("meelis", "Test123");
+        int meelisId = userRepo.getUserByUsername("meelis").getId();
+
         itemRepo.createItem(owner, "Ladder", "6-step", 5);
-        rentalService.recordRental(1, "meelis", 3);
-        itemService.delist(1);
+        int itemId = itemRepo.getItemByOwnerId(owner).get(0).getItem_id();
 
-        var e = assertThrows(BusinessRuleException.class, () -> itemService.relist(1));
+        rentalService.rent(meelisId, itemId, 3);
+
+        int rentalId = rentalRepo.getRentalByItemId(itemId)
+                .get(0).getRental_id();
+
+        itemService.delist(owner, itemId);
+
+        var e = assertThrows(BusinessRuleException.class, () -> itemService.relist(owner, itemId));
+
         assertEquals("Item is still out on a rental, confirm its return first", e.getMessage());
-        assertEquals("unlisted", text("SELECT status FROM listed_items WHERE item_id = 1"));
+        assertEquals("unlisted", text("SELECT status FROM listed_items WHERE item_id = ?", itemId));
 
-        rentalService.confirmReturn(1);
-        itemService.relist(1);
-        assertEquals("available", text("SELECT status FROM listed_items WHERE item_id = 1"));
+        rentalService.confirmReturn(owner, rentalId);
+        itemService.relist(owner, itemId);
+        assertEquals("available", text("SELECT status FROM listed_items WHERE item_id = ?", itemId));
     }
 
     @Test
     void relistingAnItemThatIsNotUnlistedIsRejected() {
         int owner = createOwner();
-        itemRepo.createItem(owner, "Ladder", "6-step", 5);
 
-        assertThrows(BusinessRuleException.class, () -> itemService.relist(1));
-        assertEquals("available", text("SELECT status FROM listed_items WHERE item_id = 1"));
+        itemRepo.createItem(owner, "Ladder", "6-step", 5);
+        int itemId = itemRepo.getItemByOwnerId(owner).get(0).getItem_id();
+
+        assertThrows(BusinessRuleException.class, () -> itemService.relist(owner, itemId));
+        assertEquals("available", text("SELECT status FROM listed_items WHERE item_id = ?", itemId));
     }
 
     @Test
     void delistingAnAlreadyUnlistedItemIsRejected() {
         int owner = createOwner();
-        itemRepo.createItem(owner, "Ladder", "6-step", 5);
-        itemRepo.updateItem(1, "unlisted");
 
-        assertThrows(BusinessRuleException.class, () -> itemService.delist(1));
+        itemRepo.createItem(owner, "Ladder", "6-step", 5);
+        int itemId = itemRepo.getItemByOwnerId(owner).get(0).getItem_id();
+        itemRepo.updateItem(itemId, "unlisted");
+
+        assertThrows(BusinessRuleException.class, () -> itemService.delist(owner, itemId));
     }
 
     @Test
     void anActiveRentalHasNoReturnTimestamp() {
         int owner = createOwner();
-        itemRepo.createItem(owner, "Ladder", "6-step", 5);
-        rentalService.recordRental(1, "meelis", 3);
 
-        assertNull(scalar("SELECT returned_at FROM rentals WHERE rental_id = 1"));
+        userRepo.createUser("meelis", "Test123");
+        int meelisId = userRepo.getUserByUsername("meelis").getId();
+
+        itemRepo.createItem(owner, "Ladder", "6-step", 5);
+        int itemId = itemRepo.getItemByOwnerId(owner).get(0).getItem_id();
+
+        rentalService.rent(meelisId, itemId, 3);
+        int rentalId = rentalRepo.getRentalByItemId(itemId)
+                .get(0).getRental_id();
+
+        assertNull(scalar("SELECT returned_at FROM rentals WHERE rental_id = ?", rentalId));
     }
 }
