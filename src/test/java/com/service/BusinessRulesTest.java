@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.exceptions.BusinessRuleException;
 import com.exceptions.NotFoundException;
 import com.support.DbTestBase;
-
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -198,7 +197,7 @@ public class BusinessRulesTest extends DbTestBase {
         rentalService.rent(meelisId, itemId, 3);
         int rentalId = rentalRepo.getRentalByItemId(itemId)
                 .get(0).getRental_id();
-
+        rentalService.confirmReturn(owner, rentalId);
         assertThrows(BusinessRuleException.class, () -> rentalService.confirmReturn(owner, rentalId));
         assertEquals("available", text("SELECT status FROM listed_items WHERE item_id = ?", itemId));
     }

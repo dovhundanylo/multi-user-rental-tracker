@@ -66,7 +66,7 @@ public final class Main {
         var itemService = new ItemService(itemRepo, rentalRepo);
         var rentalService = new RentalService(itemRepo, rentalRepo, userService);
 
-        new Cli(in, out, userService, itemService, rentalService).run();
+        new Cli(in, out, userService, itemService, rentalService, logger).run();
         logger.info("db.closed", null);
     }
 }

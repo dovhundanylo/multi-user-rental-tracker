@@ -1,8 +1,12 @@
+
 package com.transport;
 
 import com.domain.Item;
 import com.domain.User;
 import com.exceptions.BusinessRuleException;
+import com.exceptions.MappingException;
+import com.exceptions.NotFoundException;
+import com.infrastructure.Logger;
 import com.service.ItemService;
 import com.service.ItemStatus;
 import com.service.RentalDetails;
@@ -14,7 +18,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.PrintStream;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -27,15 +33,17 @@ public class Cli {
     private final UserService userService;
     private final ItemService itemService;
     private final RentalService rentalService;
-    private User owner;
+    private final Logger logger;
+    private User currentUser;
 
     public Cli(InputStream in, PrintStream out, UserService userService,
-               ItemService itemService, RentalService rentalService) {
+        ItemService itemService, RentalService rentalService, Logger logger) {
         this.in = new BufferedReader(new InputStreamReader(in));
         this.out = out;
         this.userService = userService;
         this.itemService = itemService;
         this.rentalService = rentalService;
+        this.logger = logger;
     }
 
     private static class InputClosedException extends RuntimeException {
@@ -43,26 +51,41 @@ public class Cli {
 
     public void run() {
         try {
-            owner = login();
+            authenticate();
             mainMenu();
         } catch (InputClosedException e) {
             out.println();
             out.println("Input closed. Goodbye!");
-        } catch (RuntimeException e) {
-            out.println("Error: " + e.getMessage());
         }
     }
 
-    private User login() {
-        while (true) {
-            try {
-                User user = userService.getOrCreateAccount(() -> ask("Choose a username: "));
-                out.println("Logged in as " + user.getUsername());
-                return user;
-            } catch (BusinessRuleException e) {
-                out.println("Error: " + e.getMessage());
+    private void authenticate() {
+        while (currentUser == null) {
+            out.println();
+            out.println("=== Rental tracker ===");
+            out.println("Do you have an account?");
+            out.println("1) Log in");
+            out.println("2) Register");
+            switch (ask("> ")) {
+                case "1" -> guarded("user.login", this::logIn);
+                case "2" -> guarded("user.register", this::register);
+                default -> out.println("Please enter 1 or 2.");
             }
         }
+    }
+
+    private void logIn() {
+        String username = ask("Username: ");
+        String password = askPassword("Password: ");
+        currentUser = userService.login(username, password);
+        out.println("Logged in as " + currentUser.getUsername());
+    }
+
+    private void register() {
+        String username = ask("Choose a username: ");
+        String password = askPassword("Choose a password: ");
+        currentUser = userService.register(username, password);
+        out.println("Account created. Logged in as " + currentUser.getUsername());
     }
 
     private void mainMenu() {
@@ -71,14 +94,14 @@ public class Cli {
             out.println("=== Rental tracker ===");
             out.println("1) List an item");
             out.println("2) View my inventory");
-            out.println("3) Record a rental");
+            out.println("3) Browse listings");
             out.println("4) Confirm a return");
             out.println("5) Exit");
             switch (ask("> ")) {
-                case "1" -> guarded(this::listItem);
-                case "2" -> guarded(this::viewInventory);
-                case "3" -> guarded(this::recordRental);
-                case "4" -> guarded(this::confirmReturn);
+                case "1" -> guarded("item.list", this::listItem);
+                case "2" -> guarded("item.inventory", this::viewInventory);
+                case "3" -> guarded("item.browse", this::browseListings);
+                case "4" -> guarded("rental.return", this::confirmReturn);
                 case "5" -> {
                     out.println("Goodbye!");
                     return;
@@ -88,27 +111,50 @@ public class Cli {
         }
     }
 
-    private void guarded(Runnable action) {
+    /** Runs one action; a failure is logged, explained to the user, and the app goes on. */
+    private void guarded(String op, Runnable action) {
         try {
             action.run();
         } catch (InputClosedException e) {
             throw e;
-        } catch (RuntimeException e) {
+        } catch (BusinessRuleException e) {
+            logger.warn("operation.rejected", context(op, e));
             out.println("Error: " + e.getMessage());
+        } catch (NotFoundException e) {
+            logger.warn("operation.not_found", context(op, e));
+            out.println("Error: That record no longer exists.");
+        } catch (MappingException e) {
+            logger.error("operation.bad_record", context(op, e));
+            out.println("Error: That record is damaged and can't be shown.");
+        } catch (RuntimeException e) {
+            logger.error("operation.failed", context(op, e));
+            out.println("Error: Something went wrong. Please try again.");
         }
+    }
+
+    private Map<String, Object> context(String op, RuntimeException e) {
+        Map<String, Object> fields = new LinkedHashMap<>();
+        fields.put("op", op);
+        if (currentUser != null) {
+            fields.put("user_id", currentUser.getId());
+        }
+        fields.put("error", e.getClass().getSimpleName());
+        String reason = String.valueOf(e.getCause() != null ? e.getCause().getMessage() : e.getMessage());
+        fields.put("reason", "\"" + reason.replaceAll("[\\r\\n]+", " ") + "\"");
+        return fields;
     }
 
     private void listItem() {
         String name = ask("Item name: ");
         String description = ask("Description: ");
         int cost = askInt("Cost per day: ");
-        itemService.listItem(owner.getId(), name, description, cost);
+        itemService.listItem(currentUser.getId(), name, description, cost);
         out.println("Item listed.");
     }
 
     private void viewInventory() {
-        browse("My inventory",
-                () -> itemService.inventory(owner.getId()),
+        browse("My inventory", "item.inventory",
+                () -> itemService.inventory(currentUser.getId()),
                 item -> String.format("%-16s %s", item.getItem_name(), item.getStatus()),
                 this::showInventoryDetail);
     }
@@ -121,37 +167,38 @@ public class Cli {
         out.println("2) Back to list");
         if (ask("> ").equals("1")) {
             if (unlisted) {
-                itemService.relist(item.getItem_id());
+                itemService.relist(currentUser.getId(), item.getItem_id());
                 out.println("Item relisted.");
             } else {
-                itemService.delist(item.getItem_id());
+                itemService.delist(currentUser.getId(), item.getItem_id());
                 out.println("Item delisted.");
             }
         }
     }
 
-    private void recordRental() {
-        browse("Record a rental",
-                () -> itemService.availableItems(owner.getId()),
-                item -> String.format("%-16s %d per day", item.getItem_name(), item.getCost_per_day()),
-                this::showRentDetail);
+    private void browseListings() {
+        browse("Listings", "item.browse",
+                () -> itemService.browseListings(currentUser.getId()),
+                item -> String.format("%-18s %d/day   %s",
+                        item.getItem_name(), item.getCost_per_day(), usernameOf(item.getOwner_id())),
+                this::showListingDetail);
     }
 
-    private void showRentDetail(Item item) {
+    private void showListingDetail(Item listed) {
+        Item item = itemService.getItem(listed.getItem_id());
         printItem(item);
-        out.println("1) Rent out");
+        out.println("1) Rent");
         out.println("2) Back to list");
         if (ask("> ").equals("1")) {
-            String renter = ask("Renter name: ");
-            int days = askInt("Duration in days: ");
-            rentalService.recordRental(item.getItem_id(), renter, days);
-            out.println("Rental recorded.");
+            int days = askInt("Number of days: ");
+            rentalService.rent(currentUser.getId(), item.getItem_id(), days);
+            out.println("Rented for " + days + " day(s).");
         }
     }
 
     private void confirmReturn() {
-        browse("Confirm a return",
-                () -> rentalService.activeRentals(owner.getId()),
+        browse("Confirm a return", "rental.return",
+                () -> rentalService.activeRentals(currentUser.getId()),
                 d -> String.format("%-16s %s", d.item().getItem_name(), d.renter().getUsername()),
                 this::showRentalDetail);
     }
@@ -166,7 +213,7 @@ public class Cli {
         out.println("1) Confirm return");
         out.println("2) Back to list");
         if (ask("> ").equals("1")) {
-            rentalService.confirmReturn(details.rental().getRental_id());
+            rentalService.confirmReturn(currentUser.getId(), details.rental().getRental_id());
             out.println("Return confirmed.");
         }
     }
@@ -177,15 +224,19 @@ public class Cli {
         out.println(row("description", item.getDescription(), 15));
         out.println(row("cost per day", String.valueOf(item.getCost_per_day()), 15));
         out.println(row("status", item.getStatus(), 15));
-        out.println(row("owner", userService.getById(item.getOwner_id()).getUsername(), 15));
+        out.println(row("owner", usernameOf(item.getOwner_id()), 15));
         out.println(row("listed", item.getCreated_at(), 15));
+    }
+
+    private String usernameOf(int userId) {
+        return userService.getById(userId).getUsername();
     }
 
     private static String row(String label, String value, int width) {
         return String.format("%-" + width + "s%s", label, value);
     }
 
-    private <T> void browse(String title, Supplier<List<T>> loader,
+    private <T> void browse(String title, String op, Supplier<List<T>> loader,
                             Function<T, String> label, Consumer<T> detail) {
         int page = 0;
         while (true) {
@@ -227,7 +278,7 @@ public class Cli {
                 page--;
             } else if (choice >= 1 && choice <= count) {
                 T picked = shown.get(choice - 1);
-                guarded(() -> detail.accept(picked));
+                guarded(op, () -> detail.accept(picked));
             } else {
                 out.println("Please choose one of the listed numbers.");
             }
@@ -235,6 +286,15 @@ public class Cli {
     }
 
     private String ask(String prompt) {
+        return readLine(prompt).trim();
+    }
+
+    /** Passwords are passed on exactly as typed: spaces can be part of them. */
+    private String askPassword(String prompt) {
+        return readLine(prompt);
+    }
+
+    private String readLine(String prompt) {
         out.print(prompt);
         out.flush();
         try {
@@ -242,7 +302,7 @@ public class Cli {
             if (line == null) {
                 throw new InputClosedException();
             }
-            return line.trim();
+            return line;
         } catch (IOException e) {
             throw new InputClosedException();
         }
