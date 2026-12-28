@@ -33,14 +33,20 @@ public class RentalService {
         this.clock = clock;
     }
 
-    public void recordRental(int itemId, String renterName, int days) {
+    public void rent(int currentUserId, int itemId, int days) {
         Validation.requirePositive(days, "Duration");
         Item item = items.getItemByItemId(itemId);
+
+        if (currentUserId == item.getOwner_id()) {
+            throw new BusinessRuleException("Owner cant rent an item");
+        }
+
         ItemStatus.fromDb(item.getStatus()).requireMoveTo(ItemStatus.RENTED);
 
-        User renter = users.findOrCreateByUsername(renterName);
+        User renter = users.getById(currentUserId);
         LocalDateTime start = LocalDateTime.now(clock);
         LocalDateTime end = start.plusDays(days);
+
         rentals.createRental(itemId, renter.getId(), FORMAT.format(start), FORMAT.format(end));
         items.updateItem(itemId, ItemStatus.RENTED.getDbValue());
     }
@@ -57,15 +63,22 @@ public class RentalService {
         return result;
     }
 
-    public void confirmReturn(int rentalId) {
+    public void confirmReturn(int currentUserId, int rentalId) {
         Rental rental = rentals.getRentalByRentalId(rentalId);
+        Item item = items.getItemByItemId(rental.getItem_id());
+
+        if (currentUserId != item.getOwner_id()) {
+            throw new BusinessRuleException("Only the owner can confirm the return");
+        }
+
         if (!RentalStatus.ACTIVE.getDbValue().equals(rental.getStatus())) {
             throw new BusinessRuleException("This rental is already closed");
         }
-        Item item = items.getItemByItemId(rental.getItem_id());
+
         ItemStatus current = ItemStatus.fromDb(item.getStatus());
 
         rentals.updateRental(rentalId, RentalStatus.CLOSED.getDbValue());
+
         if (current == ItemStatus.RENTED) {
             current.requireMoveTo(ItemStatus.AVAILABLE);
             items.updateItem(item.getItem_id(), ItemStatus.AVAILABLE.getDbValue());
