@@ -28,7 +28,8 @@ public final class Main {
     }
 
     static String dbUrlFor(String[] args, String envDbPath) {
-        return args.length > 0 ? "jdbc:sqlite:" + args[0] : envDbPath!=null && !envDbPath.isBlank() ? "jdbc:sqlite:" + envDbPath : Database.DEFAULT_URL;
+        return args.length > 0 ? "jdbc:sqlite:" + args[0]
+                : envDbPath != null && !envDbPath.isBlank() ? "jdbc:sqlite:" + envDbPath : Database.DEFAULT_URL;
     }
 
     static String logPath() {
@@ -36,7 +37,7 @@ public final class Main {
     }
 
     static String logPath(String envLogPath) {
-        return envLogPath!=null && !envLogPath.isBlank() ? envLogPath : "app.log";
+        return envLogPath != null && !envLogPath.isBlank() ? envLogPath : "app.log";
     }
 
     static void run(String dbUrl, InputStream in, PrintStream out) {
@@ -61,7 +62,7 @@ public final class Main {
         var itemRepo = new ItemRepository(dbUrl, logger);
         var rentalRepo = new RentalRepository(dbUrl, logger);
 
-        var userService = new UserService(userRepo);
+        var userService = new UserService(userRepo, logger);
         var itemService = new ItemService(itemRepo, rentalRepo);
         var rentalService = new RentalService(itemRepo, rentalRepo, userService);
 

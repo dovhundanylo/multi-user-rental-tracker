@@ -27,47 +27,50 @@ public class ItemService {
         return items.getItemByOwnerId(ownerId);
     }
 
-    public List<Item> availableItems(int ownerId) {
-        return inventory(ownerId).stream()
-                .filter(item -> ItemStatus.AVAILABLE.getDbValue().equals(item.getStatus()))
-                .toList();
+    public List<Item> browseListings(int currentuserId) {
+        return items.browseListings(currentuserId);
     }
 
     public Item getItem(int itemId) {
         return items.getItemByItemId(itemId);
     }
 
-    public void delist(int itemId) {
+    private void requireOwnership(int ownerId, int currentuserId) {
+        if (ownerId != currentuserId) {
+            throw new BusinessRuleException("Only the owner can modify this item");
+        }
+    }
+
+    public void delist(int currentuserId, int itemId) {
         Item item = items.getItemByItemId(itemId);
+        int ownerId = item.getOwner_id();
+
+        requireOwnership(ownerId, currentuserId);
+
         ItemStatus.fromDb(item.getStatus()).requireMoveTo(ItemStatus.UNLISTED);
         items.updateItem(itemId, ItemStatus.UNLISTED.getDbValue());
     }
 
-    public void relist(int itemId) {
+    public void relist(int currentUserId, int itemId) {
+
         Item item = items.getItemByItemId(itemId);
+        int ownerId = item.getOwner_id();
+        requireOwnership(ownerId, currentUserId);
+
         ItemStatus current = ItemStatus.fromDb(item.getStatus());
+
         if (current != ItemStatus.UNLISTED) {
             throw new BusinessRuleException("Only unlisted items can be relisted");
         }
+
         boolean stillOut = rentals.getRentalByItemId(itemId).stream()
                 .anyMatch(r -> RentalStatus.ACTIVE.getDbValue().equals(r.getStatus()));
+
         if (stillOut) {
             throw new BusinessRuleException("Item is still out on a rental, confirm its return first");
         }
+
         current.requireMoveTo(ItemStatus.AVAILABLE);
         items.updateItem(itemId, ItemStatus.AVAILABLE.getDbValue());
     }
-
-    public List<Item> browseListings(int userId) {
-        throw new UnsupportedOperationException("Not implemented yet");
-    }
-
-    public void delist(int userId, int itemId) {
-        throw new UnsupportedOperationException("Not implemented yet");
-    }
-
-    public void relist(int userId, int itemId) {
-        throw new UnsupportedOperationException("Not implemented yet");
-    }
 }
-

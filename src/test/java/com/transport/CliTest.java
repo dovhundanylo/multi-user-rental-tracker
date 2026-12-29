@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.infrastructure.Logger;
 import com.service.ItemService;
 import com.service.RentalService;
 import com.service.UserService;
@@ -29,7 +28,7 @@ public class CliTest extends DbTestBase {
     /** Registers "liisa" (password "secret") and returns her id. */
     @Override
     protected int createOwner() {
-        new UserService(userRepo).register("liisa", "secret");
+        new UserService(userRepo, logger).register("liisa", "secret");
         return userRepo.getUserByUsername("liisa").getId();
     }
 
@@ -51,10 +50,9 @@ public class CliTest extends DbTestBase {
     private String runWith(InputStream in) {
         var buffer = new ByteArrayOutputStream();
         var out = new PrintStream(buffer, true, StandardCharsets.UTF_8);
-        var userService = new UserService(userRepo);
+        var userService = new UserService(userRepo, logger);
         var itemService = new ItemService(itemRepo, rentalRepo);
         var rentalService = new RentalService(itemRepo, rentalRepo, userService);
-        var logger = new Logger(logFile().toString());
         new Cli(in, out, userService, itemService, rentalService, logger).run();
         return buffer.toString(StandardCharsets.UTF_8);
     }
@@ -335,7 +333,8 @@ public class CliTest extends DbTestBase {
         rentalRepo.createRental(1, 2, "2026-06-16 14:30:00", "2026-06-19 14:30:00");
         itemRepo.updateItem(1, "rented");
 
-        // 4 = confirm a return, 1 = open Ladder, 1 = confirm, then the list is empty: 1 = back
+        // 4 = confirm a return, 1 = open Ladder, 1 = confirm, then the list is empty: 1
+        // = back
         String output = run("4", "1", "1", "1", "5");
 
         assertTrue(output.contains("=== Confirm a return ==="));
@@ -414,12 +413,12 @@ public class CliTest extends DbTestBase {
                 throw new com.exceptions.MappingException(new IllegalStateException("bad row"));
             }
         };
-        var users = new UserService(userRepo);
+        var users = new UserService(userRepo, logger);
         var buffer = new ByteArrayOutputStream();
         var in = new ByteArrayInputStream("1\nliisa\nsecret\n2\n5\n".getBytes(StandardCharsets.UTF_8));
 
         new Cli(in, new PrintStream(buffer, true, StandardCharsets.UTF_8), users, items,
-                new RentalService(itemRepo, rentalRepo, users), new Logger(logFile().toString())).run();
+                new RentalService(itemRepo, rentalRepo, users), logger).run();
 
         assertTrue(buffer.toString(StandardCharsets.UTF_8).contains("That record is damaged"));
         assertTrue(log().contains("operation.bad_record"));

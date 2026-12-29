@@ -1,9 +1,23 @@
 package com.service;
 
+import java.nio.charset.StandardCharsets;
+
 import com.exceptions.BusinessRuleException;
 
 final class Validation {
     private Validation() {
+    }
+
+    static void requirePassword(String value) {
+        if (value == null || value.isBlank()) {
+            throw new BusinessRuleException("Password must not be empty");
+        }
+
+        byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
+
+        if (bytes.length > 72) {
+            throw new BusinessRuleException("Password must not exceed 72 bytes");
+        }
     }
 
     static String requireText(String value, String field) {
